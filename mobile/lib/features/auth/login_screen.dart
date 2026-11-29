@@ -1,8 +1,11 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../core/config/app_config.dart';
 import '../../core/network/api_error.dart';
 import '../../core/providers/app_providers.dart';
 import '../../core/theme/app_theme.dart';
@@ -41,12 +44,19 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
   Future<void> _loadSavedCredentials() async {
     try {
-      final savedUser = await _secureStorage.read(key: _kSavedUser);
-      final savedPass = await _secureStorage.read(key: _kSavedPass);
+      String? savedUser;
+      String? savedPass;
+      if (kIsWeb) {
+        final prefs = await SharedPreferences.getInstance();
+        savedUser = prefs.getString(_kSavedUser);
+      } else {
+        savedUser = await _secureStorage.read(key: _kSavedUser);
+        savedPass = await _secureStorage.read(key: _kSavedPass);
+      }
       if (!mounted) return;
       if (savedUser != null && savedUser.isNotEmpty) {
         setState(() {
-          _usernameCtrl.text = savedUser;
+          _usernameCtrl.text = savedUser!;
           if (savedPass != null && savedPass.isNotEmpty) {
             _passwordCtrl.text = savedPass;
           }
@@ -54,7 +64,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         });
       }
     } catch (_) {
-      // Ignore secure storage read failures in headless test environments
+      // Ignore storage read failures in headless test environments
     }
   }
 
@@ -92,8 +102,16 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           );
       _failedAttempts = 0;
       _lockoutUntilUtc = null;
+      TextInput.finishAutofillContext(shouldSave: _rememberMe);
       try {
-        if (_rememberMe) {
+        if (kIsWeb) {
+          final prefs = await SharedPreferences.getInstance();
+          if (_rememberMe) {
+            await prefs.setString(_kSavedUser, userTrimmed);
+          } else {
+            await prefs.remove(_kSavedUser);
+          }
+        } else if (_rememberMe) {
           await _secureStorage.write(key: _kSavedUser, value: userTrimmed);
           await _secureStorage.write(key: _kSavedPass, value: pwdRaw);
         } else {
@@ -300,42 +318,52 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                           ),
                           const SizedBox(height: 16),
                         ],
-                        TextFormField(
-                          key: const Key('login_username_field'),
-                          controller: _usernameCtrl,
-                          textInputAction: TextInputAction.next,
-                          decoration: InputDecoration(
-                            labelText: l10n.usernameOrEmail,
-                            prefixIcon:
-                                const Icon(Icons.person_outline_rounded),
-                          ),
-                          validator: (v) => (v == null || v.trim().isEmpty)
-                              ? l10n.usernameRequired
-                              : null,
-                        ),
-                        const SizedBox(height: 14),
-                        TextFormField(
-                          key: const Key('login_password_field'),
-                          controller: _passwordCtrl,
-                          obscureText: _obscurePassword,
-                          onFieldSubmitted: (_) => _submit(),
-                          decoration: InputDecoration(
-                            labelText: l10n.password,
-                            prefixIcon: const Icon(Icons.key_rounded),
-                            suffixIcon: IconButton(
-                              onPressed: () => setState(
-                                () => _obscurePassword = !_obscurePassword,
+                        AutofillGroup(
+                          child: Column(
+                            children: [
+                              TextFormField(
+                                key: const Key('login_username_field'),
+                                controller: _usernameCtrl,
+                                autofillHints: const [AutofillHints.username],
+                                textInputAction: TextInputAction.next,
+                                decoration: InputDecoration(
+                                  labelText: l10n.usernameOrEmail,
+                                  prefixIcon:
+                                      const Icon(Icons.person_outline_rounded),
+                                ),
+                                validator: (v) =>
+                                    (v == null || v.trim().isEmpty)
+                                        ? l10n.usernameRequired
+                                        : null,
                               ),
-                              icon: Icon(
-                                _obscurePassword
-                                    ? Icons.visibility_outlined
-                                    : Icons.visibility_off_outlined,
+                              const SizedBox(height: 14),
+                              TextFormField(
+                                key: const Key('login_password_field'),
+                                controller: _passwordCtrl,
+                                autofillHints: const [AutofillHints.password],
+                                obscureText: _obscurePassword,
+                                onFieldSubmitted: (_) => _submit(),
+                                decoration: InputDecoration(
+                                  labelText: l10n.password,
+                                  prefixIcon: const Icon(Icons.key_rounded),
+                                  suffixIcon: IconButton(
+                                    onPressed: () => setState(
+                                      () =>
+                                          _obscurePassword = !_obscurePassword,
+                                    ),
+                                    icon: Icon(
+                                      _obscurePassword
+                                          ? Icons.visibility_outlined
+                                          : Icons.visibility_off_outlined,
+                                    ),
+                                  ),
+                                ),
+                                validator: (v) => (v == null || v.isEmpty)
+                                    ? l10n.passwordRequired
+                                    : null,
                               ),
-                            ),
+                            ],
                           ),
-                          validator: (v) => (v == null || v.isEmpty)
-                              ? l10n.passwordRequired
-                              : null,
                         ),
                         if (appState.deviceMac.isNotEmpty ||
                             appState.deviceId.isNotEmpty) ...[
@@ -479,7 +507,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                               : const Icon(Icons.login_rounded),
                           label: Text(l10n.signIn),
                         ),
-                        if (appState.hasPersistedSession &&
+                        if (!kIsWeb &&
+                            appState.hasPersistedSession &&
                             appState.biometricEnabled) ...[
                           const SizedBox(height: 10),
                           OutlinedButton.icon(
@@ -520,6 +549,14 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                     ),
                                   ),
                                 ),
+                                Text(
+                                  'v${AppConfig.appVersion}',
+                                  style: Theme.of(context)
+                                      .textTheme
+                                      .bodySmall
+                                      ?.copyWith(fontSize: 11),
+                                ),
+                                const SizedBox(width: 6),
                                 const Icon(Icons.edit_outlined, size: 15),
                               ],
                             ),

@@ -1,6 +1,8 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/config/app_config.dart';
 import '../../core/models/models.dart';
 import '../../core/network/api_error.dart';
 import '../../core/providers/app_providers.dart';
@@ -405,15 +407,17 @@ class _ProfileAndMoreScreenState extends ConsumerState<ProfileAndMoreScreen> {
                     },
                   ),
                 ),
-                const Divider(),
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: Text(l10n.enableBiometric),
-                  value: appState.biometricEnabled,
-                  onChanged: (v) => ref
-                      .read(appControllerProvider.notifier)
-                      .setBiometricEnabled(v),
-                ),
+                if (!kIsWeb) ...[
+                  const Divider(),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(l10n.enableBiometric),
+                    value: appState.biometricEnabled,
+                    onChanged: (v) => ref
+                        .read(appControllerProvider.notifier)
+                        .setBiometricEnabled(v),
+                  ),
+                ],
               ],
             ),
           ),
@@ -487,6 +491,13 @@ class _ProfileAndMoreScreenState extends ConsumerState<ProfileAndMoreScreen> {
           },
           icon: const Icon(Icons.logout_rounded),
           label: Text(l10n.logout),
+        ),
+        const SizedBox(height: 14),
+        Center(
+          child: Text(
+            'TECHNO Electrical.Jo — Auto Park v${AppConfig.appVersion}${kIsWeb ? ' (Web PWA)' : ''}',
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
         ),
       ],
     );

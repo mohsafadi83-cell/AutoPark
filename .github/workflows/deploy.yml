@@ -28,7 +28,7 @@ jobs:
         run: |
           mkdir -p _site
           cp -r mobile/build/web/* _site/
-          sed -i 's|<base href="/">|<base href="/AutoPark/">|g' _site/index.html
+          sed -i -E 's|<base href="[^"]*">|<base href="/AutoPark/">|g' _site/index.html
 
       - name: Setup GitHub Pages
         uses: actions/configure-pages@v5

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:connectivity_plus/connectivity_plus.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:local_auth/local_auth.dart';
@@ -177,12 +178,23 @@ class AppController extends StateNotifier<AppState> {
       final locale = await _prefs.getLocale();
       final themeMode = await _prefs.getThemeMode();
       var host = await _prefs.getServerHost();
-      // Auto-migrate any expired temporary trycloudflare.com URL to Public IP (46.185.128.165:3000)
-      if (!identical(0, 0.0) && host.contains('trycloudflare.com')) {
+      if (kIsWeb) {
+        // On Web / iOS Safari PWA, always follow the current browser origin when
+        // served by the backend (prevents stale saved hosts or HTTPS->HTTP mixed content).
+        final webOrigin = AppConfig.platformDefaultHost;
+        final savedInvalidForWeb = host.contains('trycloudflare.com') ||
+            (webOrigin.startsWith('https://') && host.startsWith('http://')) ||
+            (!Uri.base.host.endsWith('github.io') && host != webOrigin);
+        if (savedInvalidForWeb) {
+          host = webOrigin;
+          await _prefs.setServerHost(host);
+        }
+      } else if (host.contains('trycloudflare.com')) {
+        // Auto-migrate any expired temporary trycloudflare.com URL to Public IP (46.185.128.165:3000)
         host = AppConfig.defaultHost;
         await _prefs.setServerHost(host);
       }
-      final bio = await _prefs.getBiometricEnabled();
+      final bio = kIsWeb ? false : await _prefs.getBiometricEnabled();
       final remember = await _prefs.getRememberMe();
       final hasPersisted = await _tokenStorage.hasPersistedSession();
       final identity = await DeviceIdentityService.resolve(_prefs);
@@ -403,7 +415,7 @@ class AppController extends StateNotifier<AppState> {
   /// Locks the first reachable IP as the active & saved Backend Server URL.
   Future<void> _autoSelectBestHost() async {
     // On Web (Safari/Chrome), keep the browser origin URL.
-    if (identical(0, 0.0)) return;
+    if (kIsWeb) return;
     bool isWifi = false;
     try {
       final results = await Connectivity().checkConnectivity();
@@ -467,7 +479,7 @@ class AppController extends StateNotifier<AppState> {
       );
       user = res.$1;
     } on ApiError catch (e) {
-      if (!e.isNetworkError) rethrow;
+      if (!e.isNetworkError || kIsWeb) rethrow;
       final reachable = await _discoverReachableHost();
       if (reachable == null) rethrow;
       _api.updateHost(reachable);

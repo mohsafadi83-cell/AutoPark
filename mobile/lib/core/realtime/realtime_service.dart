@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:socket_io_client/socket_io_client.dart' as io;
 
 import '../config/app_config.dart';
@@ -42,7 +43,9 @@ class RealtimeService {
     final socket = io.io(
       url,
       io.OptionBuilder()
-          .setTransports(['websocket'])
+          // iOS Safari & cellular proxies can block raw initial WS upgrades;
+          // allow polling -> websocket upgrade on Web while keeping pure WS on native.
+          .setTransports(kIsWeb ? ['polling', 'websocket'] : ['websocket'])
           .setAuth({'token': accessToken})
           .enableAutoConnect()
           .enableReconnection()

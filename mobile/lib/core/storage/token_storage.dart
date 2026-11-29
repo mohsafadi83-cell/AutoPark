@@ -1,6 +1,8 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// Persisted authentication tokens.
 class StoredTokens {
@@ -74,7 +76,10 @@ class MemoryTokenStorage implements TokenStorage {
   Future<bool> hasPersistedSession() async => false;
 }
 
-/// flutter_secure_storage backed storage (Keychain / EncryptedSharedPreferences).
+/// flutter_secure_storage backed storage (Keychain / EncryptedSharedPreferences),
+/// with an automatic SharedPreferences (localStorage) persistence layer on Web
+/// so iOS Safari / Add-to-Home-Screen PWAs work seamlessly on both HTTP and HTTPS
+/// (window.crypto.subtle is unavailable over plain HTTP LAN/Public IP origins).
 class SecureTokenStorage implements TokenStorage {
   SecureTokenStorage([FlutterSecureStorage? storage])
       : _storage = storage ??
@@ -86,6 +91,7 @@ class SecureTokenStorage implements TokenStorage {
             );
 
   static const _key = 'auth_tokens_v1';
+  static const _webFallbackKey = 'web_auth_tokens_v1';
   final FlutterSecureStorage _storage;
   StoredTokens? _memory;
   bool _persist = true;
@@ -93,6 +99,18 @@ class SecureTokenStorage implements TokenStorage {
   @override
   Future<StoredTokens?> read() async {
     if (_memory != null) return _memory;
+    if (kIsWeb) {
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        final webRaw = prefs.getString(_webFallbackKey);
+        if (webRaw != null && webRaw.isNotEmpty) {
+          _memory =
+              StoredTokens.fromJson(jsonDecode(webRaw) as Map<String, dynamic>);
+          _persist = true;
+          return _memory;
+        }
+      } catch (_) {}
+    }
     try {
       final raw = await _storage.read(key: _key);
       if (raw == null) return null;
@@ -108,21 +126,52 @@ class SecureTokenStorage implements TokenStorage {
   Future<void> save(StoredTokens tokens, {bool? persist}) async {
     if (persist != null) _persist = persist;
     _memory = tokens;
-    if (_persist) {
-      await _storage.write(key: _key, value: jsonEncode(tokens.toJson()));
-    } else {
-      await _storage.delete(key: _key);
+    final encoded = jsonEncode(tokens.toJson());
+    if (kIsWeb) {
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        if (_persist) {
+          await prefs.setString(_webFallbackKey, encoded);
+        } else {
+          await prefs.remove(_webFallbackKey);
+        }
+      } catch (_) {}
+      return;
+    }
+    try {
+      if (_persist) {
+        await _storage.write(key: _key, value: encoded);
+      } else {
+        await _storage.delete(key: _key);
+      }
+    } catch (_) {
+      // Keep in-memory session alive even if platform keystore throws.
     }
   }
 
   @override
   Future<void> clear() async {
     _memory = null;
-    await _storage.delete(key: _key);
+    if (kIsWeb) {
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.remove(_webFallbackKey);
+      } catch (_) {}
+    }
+    try {
+      await _storage.delete(key: _key);
+    } catch (_) {}
   }
 
   @override
   Future<bool> hasPersistedSession() async {
+    if (kIsWeb) {
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        final webRaw = prefs.getString(_webFallbackKey);
+        if (webRaw != null && webRaw.isNotEmpty) return true;
+      } catch (_) {}
+    }
     try {
       return await _storage.containsKey(key: _key);
     } catch (_) {

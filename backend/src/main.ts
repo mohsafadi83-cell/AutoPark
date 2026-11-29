@@ -66,7 +66,7 @@ export async function createConfiguredApp() {
       .replace(/<base\s+href="[^"]*">/i, '<base href="/mobile/">');
     const sendMobileIndex = (_req: express.Request, res: express.Response) => {
       res.setHeader('Content-Type', 'text/html; charset=utf-8');
-      res.setHeader('Cache-Control', 'no-cache');
+      res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
       res.send(cachedMobileHtml);
     };
     expressApp.get('/mobile', (req, res) => {
@@ -75,7 +75,26 @@ export async function createConfiguredApp() {
       }
       return sendMobileIndex(req, res);
     });
-    expressApp.use('/mobile', express.static(mobileDir, { index: false, maxAge: '7d' }));
+    expressApp.use(
+      '/mobile',
+      express.static(mobileDir, {
+        index: false,
+        maxAge: '7d',
+        setHeaders: (res, filePath) => {
+          const base = path.basename(filePath);
+          if (
+            base === 'index.html' ||
+            base === 'flutter_bootstrap.js' ||
+            base === 'flutter_service_worker.js' ||
+            base === 'main.dart.js' ||
+            base === 'manifest.json' ||
+            base === 'version.json'
+          ) {
+            res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+          }
+        },
+      }),
+    );
     expressApp.get('/mobile/*', sendMobileIndex);
   }
 

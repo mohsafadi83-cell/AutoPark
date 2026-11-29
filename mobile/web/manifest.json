@@ -1,14 +1,21 @@
 {
+    "id": "autopark-mobile-pwa",
     "name": "TECHNO Electrical.Jo — Auto Park",
     "short_name": "TECHNO Park",
-    "start_url": ".",
+    "start_url": "./",
+    "scope": "./",
     "display": "standalone",
-    "background_color": "#0E7C86",
-    "theme_color": "#0E7C86",
+    "background_color": "#0A101D",
+    "theme_color": "#0A101D",
     "description": "Auto Park — منظومة المواقف الذكية المؤتمتة (الأردن)",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [
+        {
+            "src": "icons/apple-touch-icon.png",
+            "sizes": "180x180",
+            "type": "image/png"
+        },
         {
             "src": "icons/Icon-192.png",
             "sizes": "192x192",

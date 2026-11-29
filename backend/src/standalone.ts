@@ -117,12 +117,33 @@ async function main() {
   ]);
   if (mobileDir) {
     const mobileApp = express();
-    mobileApp.use(express.static(mobileDir));
+    mobileApp.use(
+      express.static(mobileDir, {
+        index: false,
+        maxAge: '7d',
+        setHeaders: (res, filePath) => {
+          const base = path.basename(filePath);
+          if (
+            base === 'index.html' ||
+            base === 'flutter_bootstrap.js' ||
+            base === 'flutter_service_worker.js' ||
+            base === 'main.dart.js' ||
+            base === 'manifest.json' ||
+            base === 'version.json'
+          ) {
+            res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+          }
+        },
+      }),
+    );
     mobileApp.get('*', (_req: Request, res: Response) => {
       // Serve index.html with base href "/" so it works at root of :5174
       const htmlPath = path.join(mobileDir, 'index.html');
-      const html = fs.readFileSync(htmlPath, 'utf8').replace('<base href="/mobile/">', '<base href="/">');
+      const html = fs
+        .readFileSync(htmlPath, 'utf8')
+        .replace(/<base\s+href="[^"]*">/i, '<base href="/">');
       res.setHeader('Content-Type', 'text/html; charset=utf-8');
+      res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
       res.send(html);
     });
     const mobileServer = http.createServer(mobileApp);
