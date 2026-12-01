@@ -5,7 +5,7 @@
 
   <meta charset="UTF-8">
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <meta name="description" content="Auto Park — منظومة المواقف الذكية المؤتمتة (الأردن)">
   <meta name="theme-color" content="#0A101D">
   <meta name="format-detection" content="telephone=no">
@@ -13,7 +13,7 @@
   <!-- iOS Safari Add-to-Home-Screen (PWA) meta tags & icons -->
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
   <meta name="apple-mobile-web-app-title" content="TECHNO Park">
   <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png">
   <link rel="apple-touch-icon" sizes="192x192" href="icons/Icon-192.png">
@@ -21,11 +21,13 @@
 
   <!-- Favicon & Web App Manifest -->
   <link rel="icon" type="image/png" href="favicon.png"/>
-  <link rel="manifest" href="manifest.json?v=2.3.6">
+  <link rel="manifest" href="manifest.json?v=2.3.7">
 
   <title>TECHNO Electrical.Jo — Auto Park</title>
   <style>
     html, body {
+      position: fixed;
+      inset: 0;
       margin: 0;
       padding: 0;
       width: 100%;
@@ -33,6 +35,7 @@
       background-color: #0A101D;
       overflow: hidden;
       overscroll-behavior: none;
+      touch-action: manipulation;
       -webkit-tap-highlight-color: transparent;
     }
     #ap-splash {
@@ -90,10 +93,19 @@
   <div id="ap-splash">
     <img src="icons/apple-touch-icon.png" alt="Auto Park">
     <div class="title">TECHNO Electrical.Jo</div>
-    <div class="sub">Auto Park • v2.3.6</div>
+    <div class="sub">Auto Park • v2.3.7</div>
     <div class="spinner"></div>
   </div>
   <script>
+    // Prevent iOS Safari PWA viewport scroll drift after keyboard open/close
+    window.addEventListener('focusout', function () {
+      setTimeout(function () { window.scrollTo(0, 0); }, 50);
+    });
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener('resize', function () {
+        window.scrollTo(0, 0);
+      });
+    }
     // Clear any stale Flutter service worker caches from earlier versions so iOS Safari
     // Home Screen icons always load the latest release immediately.
     if ('serviceWorker' in navigator) {

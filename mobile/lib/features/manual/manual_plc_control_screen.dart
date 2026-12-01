@@ -528,12 +528,12 @@ class _ManualPlcControlScreenState
     );
     if (confirmed != true || !mounted) return;
     try {
-      await ref
-          .read(appControllerProvider.notifier)
-          .sendManualControl('reset_${slotCode.toLowerCase()}_tag', true);
+      final notifier = ref.read(appControllerProvider.notifier);
+      await notifier.sendManualControl('spot_${slotCode.toUpperCase()}_tag', false);
+      unawaited(notifier.refreshAllData());
       if (!mounted) return;
       _showToast(
-        isAr ? '✅ تم إرسال أمر تصفير الموقف $slotCode' : '✅ Reset command sent for slot $slotCode',
+        isAr ? '✅ تم تصفير الموقف $slotCode في الـ PLC وقاعدة البيانات' : '✅ Slot $slotCode reset in PLC & database',
       );
     } catch (e) {
       if (!mounted) return;
