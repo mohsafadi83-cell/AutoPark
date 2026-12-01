@@ -859,19 +859,25 @@ class _ManualPlcControlScreenState
               children: [
                 Expanded(
                   child: SizedBox(
-                    height: 40,
+                    height: 48,
                     child: ElevatedButton.icon(
                       style: ElevatedButton.styleFrom(
                         backgroundColor: AppColors.accentBlue,
                         foregroundColor: Colors.white,
+                        minimumSize: const Size(0, 48),
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 0),
                       ),
                       onPressed: (_cmdBusy || isEStop || isOffline)
                           ? null
                           : () => _returnLiftToHome(isAr),
-                      icon: const Icon(Icons.home_rounded, size: 18),
-                      label: Text(
-                        isAr ? '⬇ الوضع الابتدائي (Home)' : '⬇ Home Position',
-                        style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12),
+                      icon: const Icon(Icons.home_rounded, size: 19),
+                      label: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          isAr ? 'الوضع الابتدائي (Home)' : 'Home Position',
+                          maxLines: 1,
+                          style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13),
+                        ),
                       ),
                     ),
                   ),
@@ -879,21 +885,27 @@ class _ManualPlcControlScreenState
                 const SizedBox(width: 8),
                 Expanded(
                   child: SizedBox(
-                    height: 40,
+                    height: 48,
                     child: ElevatedButton.icon(
                       style: ElevatedButton.styleFrom(
                         backgroundColor: AppColors.statusError,
                         foregroundColor: Colors.white,
+                        minimumSize: const Size(0, 48),
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 0),
                       ),
                       onPressed: () => _releaseAllOutputs(
                         isAr: isAr,
                         reasonEn: 'Immediate stop of all manual outputs',
                         reasonAr: 'إيقاف فوري لجميع المخارج اليدوية',
                       ),
-                      icon: const Icon(Icons.stop_circle_rounded, size: 18),
-                      label: Text(
-                        isAr ? '🛑 إيقاف الكل' : '🛑 Stop All',
-                        style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12),
+                      icon: const Icon(Icons.stop_circle_rounded, size: 19),
+                      label: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          isAr ? 'إيقاف الكل' : 'Stop All',
+                          maxLines: 1,
+                          style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13),
+                        ),
                       ),
                     ),
                   ),
