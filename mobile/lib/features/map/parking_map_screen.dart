@@ -119,6 +119,7 @@ class _ParkingMapScreenState extends ConsumerState<ParkingMapScreen> {
               if (arrived) {
                 _motionState = isDown ? 'DONE_DOWN' : 'DONE_UP';
                 t.cancel();
+                unawaited(ref.read(appControllerProvider.notifier).refreshAllData());
               }
             });
           }
@@ -239,6 +240,10 @@ class _ParkingMapScreenState extends ConsumerState<ParkingMapScreen> {
       );
       notifier.upsertRequest(req);
       unawaited(notifier.refreshAllData());
+      // Follow-up refresh after backend completes command so exited car clears immediately on iPhone
+      Future<void>.delayed(const Duration(seconds: 3), () {
+        if (mounted) unawaited(notifier.refreshAllData());
+      });
       if (mounted) {
         messenger.showSnackBar(
           SnackBar(

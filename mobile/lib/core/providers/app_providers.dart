@@ -238,9 +238,11 @@ class AppController extends StateNotifier<AppState> {
 
   void _startAutoRefreshTimer() {
     _autoRefreshTimer?.cancel();
-    _autoRefreshTimer = Timer.periodic(const Duration(seconds: 15), (_) {
+    _autoRefreshTimer = Timer.periodic(const Duration(seconds: 5), (_) {
       if (mounted && state.isAuthenticated && state.networkOnline) {
-        refreshAllData();
+        unawaited(refreshSpacesSilent());
+        unawaited(refreshDashboardSilent());
+        unawaited(refreshActiveRequestsSilent());
       }
     });
   }
