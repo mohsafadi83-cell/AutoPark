@@ -529,11 +529,24 @@ class _ManualPlcControlScreenState
     if (confirmed != true || !mounted) return;
     try {
       final notifier = ref.read(appControllerProvider.notifier);
-      await notifier.sendManualControl('spot_${slotCode.toUpperCase()}_tag', false);
-      unawaited(notifier.refreshAllData());
+      final upper = slotCode.toUpperCase();
+      const db2Map = <String, String>{
+        'L11': 'DB2,X0.0', 'L12': 'DB2,X0.1', 'L13': 'DB2,X0.2',
+        'L21': 'DB2,X0.3', 'L22': 'DB2,X0.4', 'L23': 'DB2,X0.5',
+        'L31': 'DB2,X0.6', 'L32': 'DB2,X0.7', 'L33': 'DB2,X1.0',
+        'L41': 'DB2,X1.1', 'L42': 'DB2,X1.2', 'L43': 'DB2,X1.3',
+      };
+      final db2Addr = db2Map[upper];
+      if (db2Addr != null) {
+        try {
+          await notifier.writeLivePlcTag(db2Addr, false);
+        } catch (_) {}
+      }
+      await notifier.sendManualControl('spot_${upper}_tag', false);
+      await notifier.refreshAllData();
       if (!mounted) return;
       _showToast(
-        isAr ? '✅ تم تصفير الموقف $slotCode في الـ PLC وقاعدة البيانات' : '✅ Slot $slotCode reset in PLC & database',
+        isAr ? '✅ تم تصفير الموقف $upper في الـ PLC وقاعدة البيانات' : '✅ Slot $upper reset in PLC & database',
       );
     } catch (e) {
       if (!mounted) return;
@@ -741,8 +754,8 @@ class _ManualPlcControlScreenState
           _buildManualControlsCard(isAr, controlsEnabled),
           const SizedBox(height: 12),
 
-          // 3. Protected Slot Occupancy Reset & Maintenance Counter
-          _buildSlotResetCard(isAr, controlsEnabled),
+          // 3. Protected Slot Occupancy Reset & Maintenance Counter (always available when online, matching Desktop EXE)
+          _buildSlotResetCard(isAr, !isOffline && !isEStop),
           const SizedBox(height: 16),
 
           // 4. Merged Live PLC Sensors & Digital Inputs Monitor (Always Live!)
