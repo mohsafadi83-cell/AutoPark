@@ -60,14 +60,14 @@ export async function createConfiguredApp() {
   ];
   const mobileDir = candidateMobileDirs.find((d) => fs.existsSync(path.join(d, 'index.html')));
   if (mobileDir) {
-    // Cache transformed mobile index.html in memory once at startup (avoids sync disk I/O per request)
-    const cachedMobileHtml = fs
-      .readFileSync(path.join(mobileDir, 'index.html'), 'utf8')
-      .replace(/<base\s+href="[^"]*">/i, '<base href="/mobile/">');
+    const mobileIndexPath = path.join(mobileDir, 'index.html');
     const sendMobileIndex = (_req: express.Request, res: express.Response) => {
+      const html = fs
+        .readFileSync(mobileIndexPath, 'utf8')
+        .replace(/<base\s+href="[^"]*">/i, '<base href="/mobile/">');
       res.setHeader('Content-Type', 'text/html; charset=utf-8');
       res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
-      res.send(cachedMobileHtml);
+      res.send(html);
     };
     expressApp.get('/mobile', (req, res) => {
       if (req.originalUrl === '/mobile' || req.originalUrl.startsWith('/mobile?')) {
