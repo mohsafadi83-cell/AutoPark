@@ -194,7 +194,7 @@ class AppController extends StateNotifier<AppState> {
         host = AppConfig.defaultHost;
         await _prefs.setServerHost(host);
       }
-      final bio = kIsWeb ? false : await _prefs.getBiometricEnabled();
+      final bio = await _prefs.getBiometricEnabled();
       final remember = await _prefs.getRememberMe();
       final hasPersisted = await _tokenStorage.hasPersistedSession();
       final identity = await DeviceIdentityService.resolve(_prefs);

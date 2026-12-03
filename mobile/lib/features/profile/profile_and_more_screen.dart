@@ -427,36 +427,64 @@ class _ProfileAndMoreScreenState extends ConsumerState<ProfileAndMoreScreen> {
                     }
                     final isAr = Localizations.localeOf(context).languageCode == 'ar';
                     final pinCtrl = TextEditingController();
+                    String? errMsg;
                     final savedPin = await showDialog<String>(
                       context: context,
-                      builder: (ctx) => AlertDialog(
-                        title: Text(isAr ? 'تعيين رقم سري سريع (PIN)' : 'Set Quick Unlock PIN'),
-                        content: TextField(
-                          controller: pinCtrl,
-                          keyboardType: TextInputType.number,
-                          obscureText: true,
-                          maxLength: 6,
-                          decoration: InputDecoration(
-                            labelText: isAr ? 'الرقم السري (4–6 أرقام)' : 'PIN Code (4–6 digits)',
+                      builder: (ctx) => StatefulBuilder(
+                        builder: (ctx, setDlgState) => AlertDialog(
+                          title: Text(isAr ? 'تعيين رقم سري سريع (PIN)' : 'Set Quick Unlock PIN'),
+                          content: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              TextField(
+                                controller: pinCtrl,
+                                keyboardType: TextInputType.number,
+                                obscureText: true,
+                                maxLength: 6,
+                                autofocus: true,
+                                decoration: InputDecoration(
+                                  labelText: isAr ? 'الرقم السري (4–6 أرقام)' : 'PIN Code (4–6 digits)',
+                                  errorText: errMsg,
+                                ),
+                              ),
+                            ],
                           ),
+                          actions: [
+                            TextButton(
+                              onPressed: () => Navigator.of(ctx).pop(),
+                              child: Text(isAr ? 'إلغاء' : 'Cancel'),
+                            ),
+                            ElevatedButton(
+                              onPressed: () {
+                                final p = pinCtrl.text.trim();
+                                if (p.length < 4) {
+                                  setDlgState(() {
+                                    errMsg = isAr ? 'أدخل 4 أرقام على الأقل' : 'Enter at least 4 digits';
+                                  });
+                                  return;
+                                }
+                                Navigator.of(ctx).pop(p);
+                              },
+                              child: Text(isAr ? 'حفظ وتفعيل' : 'Save & Enable'),
+                            ),
+                          ],
                         ),
-                        actions: [
-                          TextButton(
-                            onPressed: () => Navigator.of(ctx).pop(),
-                            child: Text(isAr ? 'إلغاء' : 'Cancel'),
-                          ),
-                          ElevatedButton(
-                            onPressed: () {
-                              final p = pinCtrl.text.trim();
-                              if (p.length >= 4) Navigator.of(ctx).pop(p);
-                            },
-                            child: Text(isAr ? 'حفظ وتفعيل' : 'Save & Enable'),
-                          ),
-                        ],
                       ),
                     );
                     if (savedPin != null && savedPin.length >= 4) {
                       await notifier.setQuickPin(savedPin);
+                      if (context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            backgroundColor: const Color(0xFF16A34A),
+                            content: Text(
+                              isAr
+                                  ? '✅ تم حفظ الرقم السري وتفعيل الفتح السريع'
+                                  : '✅ Quick PIN saved & enabled',
+                            ),
+                          ),
+                        );
+                      }
                     }
                   },
                 ),
