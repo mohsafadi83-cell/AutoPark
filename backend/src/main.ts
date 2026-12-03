@@ -79,7 +79,7 @@ export async function createConfiguredApp() {
       '/mobile',
       express.static(mobileDir, {
         index: false,
-        maxAge: '7d',
+        maxAge: 0,
         setHeaders: (res, filePath) => {
           const base = path.basename(filePath);
           if (

@@ -851,8 +851,12 @@ export class SiemensS7Adapter implements IndustrialController {
         this.softEmergencyDuringMove = false;
         await this.tryWriteLogicalTag('emergency_status_tag', false);
         await this.tryWriteLogicalTag('emg_db_tag', false);
+        await this.tryWriteLogicalTag('cancel_step_tag', false);
+        await this.tryWriteLogicalTag('reset_m_tag', true, 450);
+        await this.tryWriteLogicalTag('reset_command_tag', true, 450);
+        await this.tryWriteLogicalTag('obstacle_reset_tag', true, 450);
         this.decodePlcAlarms(this.lastValues);
-        return { ok: true, action, message: 'تم إلغاء حالة إيقاف الطوارئ البرمجية بعد التأكد من أمان الماكنة.' };
+        return { ok: true, action, message: 'تم إلغاء حالة إيقاف الطوارئ البرمجية وإرسال نبضة إعادة الضبط للـ PLC بنجاح.' };
       }
 
       if (action === 'COMPLETE_SEQ') {
@@ -880,9 +884,11 @@ export class SiemensS7Adapter implements IndustrialController {
         return { ok: true, action, message: 'تم إرسال أمر إرجاع المصعد إلى الوضع الطبيعي (Return Lift to Home).' };
       }
 
-      // SAFE_RESET: pulse Reset merker %M0.5 + ParkDB.Reset (DB2,X10.0) + obstacle_reset (%M5.7)
+      // SAFE_RESET: clear software EMG latch + pulse Reset merker %M0.5 + ParkDB.Reset (DB2,X10.0) + obstacle_reset (%M5.7)
       this.softEmergencyStop = false;
       this.softEmergencyDuringMove = false;
+      await this.tryWriteLogicalTag('emergency_status_tag', false);
+      await this.tryWriteLogicalTag('emg_db_tag', false);
       await this.tryWriteLogicalTag('cancel_step_tag', false);
       await this.tryWriteLogicalTag('reset_m_tag', true, 450);
       await this.tryWriteLogicalTag('reset_command_tag', true, 450);
