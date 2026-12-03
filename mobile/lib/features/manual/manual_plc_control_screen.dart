@@ -873,23 +873,35 @@ class _ManualPlcControlScreenState
                 Expanded(
                   child: SizedBox(
                     height: 48,
-                    child: ElevatedButton.icon(
+                    child: ElevatedButton(
                       style: ElevatedButton.styleFrom(
                         backgroundColor: AppColors.accentBlue,
                         foregroundColor: Colors.white,
                         minimumSize: const Size(0, 48),
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 0),
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 0),
                       ),
                       onPressed: (_cmdBusy || isEStop || isOffline)
                           ? null
                           : () => _returnLiftToHome(isAr),
-                      icon: const Icon(Icons.home_rounded, size: 19),
-                      label: FittedBox(
+                      child: FittedBox(
                         fit: BoxFit.scaleDown,
-                        child: Text(
-                          isAr ? 'الوضع الابتدائي (Home)' : 'Home Position',
-                          maxLines: 1,
-                          style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          crossAxisAlignment: CrossAxisAlignment.center,
+                          children: [
+                            const Icon(Icons.home_rounded, size: 17),
+                            const SizedBox(width: 6),
+                            Text(
+                              isAr ? 'الوضع الابتدائي (Home)' : 'Home Position',
+                              maxLines: 1,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w800,
+                                fontSize: 11,
+                                height: 1.0,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     ),
@@ -899,25 +911,37 @@ class _ManualPlcControlScreenState
                 Expanded(
                   child: SizedBox(
                     height: 48,
-                    child: ElevatedButton.icon(
+                    child: ElevatedButton(
                       style: ElevatedButton.styleFrom(
                         backgroundColor: AppColors.statusError,
                         foregroundColor: Colors.white,
                         minimumSize: const Size(0, 48),
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 0),
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 0),
                       ),
                       onPressed: () => _releaseAllOutputs(
                         isAr: isAr,
                         reasonEn: 'Immediate stop of all manual outputs',
                         reasonAr: 'إيقاف فوري لجميع المخارج اليدوية',
                       ),
-                      icon: const Icon(Icons.stop_circle_rounded, size: 19),
-                      label: FittedBox(
+                      child: FittedBox(
                         fit: BoxFit.scaleDown,
-                        child: Text(
-                          isAr ? 'إيقاف الكل' : 'Stop All',
-                          maxLines: 1,
-                          style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          crossAxisAlignment: CrossAxisAlignment.center,
+                          children: [
+                            const Icon(Icons.stop_circle_rounded, size: 17),
+                            const SizedBox(width: 6),
+                            Text(
+                              isAr ? 'إيقاف الكل' : 'Stop All',
+                              maxLines: 1,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w800,
+                                fontSize: 11,
+                                height: 1.0,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     ),
