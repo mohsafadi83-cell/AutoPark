@@ -455,6 +455,28 @@ export class SiemensS7Adapter implements IndustrialController {
         source: 'PLC_S7_1200',
       });
     }
+    if (Boolean(v.obstacle_exist_tag)) {
+      next.set('PLC_OBSTACLE_DETECTED', {
+        code: 'PLC_OBSTACLE_DETECTED',
+        severity: AlarmSeverity.CRITICAL,
+        description: 'عائق أمام حساس المدخل / الفوتوسيل (Obstacle Exist) — يرجى إزالة العائق وعمل إعادة ضبط (Reset)',
+        source: 'PLC_S7_1200',
+      });
+    }
+    for (let lane = 1; lane <= 4; lane++) {
+      const hasLs =
+        v[`ls_L${lane}_top`] !== undefined ||
+        v[`ls_L${lane}_mid`] !== undefined ||
+        v[`ls_L${lane}_btm`] !== undefined;
+      if (hasLs && !v[`ls_L${lane}_top`] && !v[`ls_L${lane}_mid`] && !v[`ls_L${lane}_btm`]) {
+        next.set(`PLC_LANE_${lane}_OFF_SENSOR`, {
+          code: `PLC_LANE_${lane}_OFF_SENSOR`,
+          severity: AlarmSeverity.CRITICAL,
+          description: `منصة المسار L${lane} خارج حساسات الطوابق (لا يوجد إشارة BTM / MID / TOP) — أعد المصعد لوضع Home`,
+          source: 'PLC_S7_1200',
+        });
+      }
+    }
 
     this.alarms = next;
     const sig = [...next.keys()].sort().join(',');
