@@ -1012,9 +1012,10 @@ class _ManualPlcControlScreenState
                     enabled,
                     isAr,
                   ),
-                  _momentaryBtn(
-                    isAr ? '⬇ نزول (ضغط مستمر)' : '⬇ Lift DOWN (Hold)',
+                  _toggleBtn(
+                    isAr ? '⬇ نزول (DOWN)' : '⬇ Lift DOWN',
                     'man_down_tag',
+                    const Color(0xFF4F46E5),
                     enabled,
                     isAr,
                   ),
