@@ -471,7 +471,7 @@ export class SiemensS7Adapter implements IndustrialController {
       if (hasLs && !v[`ls_L${lane}_top`] && !v[`ls_L${lane}_mid`] && !v[`ls_L${lane}_btm`]) {
         next.set(`PLC_LANE_${lane}_OFF_SENSOR`, {
           code: `PLC_LANE_${lane}_OFF_SENSOR`,
-          severity: AlarmSeverity.CRITICAL,
+          severity: AlarmSeverity.WARNING,
           description: `منصة المسار L${lane} خارج حساسات الطوابق (لا يوجد إشارة BTM / MID / TOP) — أعد المصعد لوضع Home`,
           source: 'PLC_S7_1200',
         });
