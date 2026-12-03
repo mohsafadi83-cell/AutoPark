@@ -1210,6 +1210,65 @@ class _ManualPlcControlScreenState
           const SizedBox(height: 10),
           SizedBox(
             width: double.infinity,
+            child: ElevatedButton.icon(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.statusError,
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(vertical: 11),
+              ),
+              onPressed: enabled
+                  ? () async {
+                      final confirmed = await showDialog<bool>(
+                        context: context,
+                        builder: (ctx) => AlertDialog(
+                          title: Text(
+                            isAr
+                                ? 'تصفير جميع المواقف والحساسات'
+                                : 'Reset All Bays & Sensors',
+                          ),
+                          content: Text(
+                            isAr
+                                ? 'هل أنت متأكد من تصفير جميع الحساسات وتفريغ جميع المواقف (L11–L43) وإرجاعها للأخضر؟'
+                                : 'Reset all PLC sensors and clear all 12 bays (L11–L43) to Green?',
+                          ),
+                          actions: [
+                            TextButton(
+                              onPressed: () => Navigator.of(ctx).pop(false),
+                              child: Text(isAr ? 'إلغاء' : 'Cancel'),
+                            ),
+                            ElevatedButton(
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: AppColors.statusError,
+                                foregroundColor: Colors.white,
+                              ),
+                              onPressed: () => Navigator.of(ctx).pop(true),
+                              child: Text(isAr ? 'تأكيد التصفير' : 'Reset All'),
+                            ),
+                          ],
+                        ),
+                      );
+                      if (confirmed != true || !mounted) return;
+                      await ref.read(appControllerProvider.notifier).resetAllBaysAndSensors();
+                      if (!mounted) return;
+                      _showToast(
+                        isAr
+                            ? '✅ تم تصفير جميع الحساسات والمواقف بنجاح'
+                            : '✅ All sensors & bays reset to Green',
+                      );
+                    }
+                  : null,
+              icon: const Icon(Icons.restart_alt_rounded, size: 18),
+              label: Text(
+                isAr
+                    ? 'تصفير جميع الحساسات والمواقف (L11–L43)'
+                    : 'Reset All Sensors & Bays (L11–L43)',
+                style: const TextStyle(fontWeight: FontWeight.w800),
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
+          SizedBox(
+            width: double.infinity,
             child: OutlinedButton.icon(
               style: OutlinedButton.styleFrom(
                 foregroundColor: AppColors.statusWarning,

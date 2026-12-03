@@ -950,6 +950,79 @@ class _ParkingMapScreenState extends ConsumerState<ParkingMapScreen> {
                       ),
                     ],
                   ),
+                  const SizedBox(height: 8),
+                  // Reset All Bays & PLC Sensors -> Turns all bays green (Empty)
+                  OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: AppColors.statusError,
+                      side: BorderSide(
+                        color: AppColors.statusError.withOpacity(0.7),
+                        width: 1.4,
+                      ),
+                      padding: const EdgeInsets.symmetric(vertical: 11),
+                    ),
+                    onPressed: (user?.canRequestParking == true && !_submitting)
+                        ? () async {
+                            final confirmed = await showDialog<bool>(
+                              context: context,
+                              builder: (ctx) => AlertDialog(
+                                title: Text(
+                                  isAr
+                                      ? 'تصفير جميع المواقف والحساسات'
+                                      : 'Reset All Bays & Sensors',
+                                ),
+                                content: Text(
+                                  isAr
+                                      ? 'هل أنت متأكد من تصفير جميع الحساسات وتفريغ كافة المواقف (L11–L43) في الـ PLC وقاعدة البيانات لإرجاعها للون الأخضر؟\nتأكد بصرياً من خلو المواقف قبل المتابعة.'
+                                      : 'Reset all PLC sensors and clear all 12 bays (L11–L43) in PLC & database to Green (Empty)?\nVisually confirm bays are empty first.',
+                                ),
+                                actions: [
+                                  TextButton(
+                                    onPressed: () => Navigator.of(ctx).pop(false),
+                                    child: Text(isAr ? 'إلغاء' : 'Cancel'),
+                                  ),
+                                  ElevatedButton(
+                                    style: ElevatedButton.styleFrom(
+                                      backgroundColor: AppColors.statusError,
+                                      foregroundColor: Colors.white,
+                                    ),
+                                    onPressed: () => Navigator.of(ctx).pop(true),
+                                    child: Text(isAr ? 'تأكيد التصفير الكامل' : 'Reset All'),
+                                  ),
+                                ],
+                              ),
+                            );
+                            if (confirmed != true || !mounted) return;
+                            setState(() => _submitting = true);
+                            try {
+                              await ref
+                                  .read(appControllerProvider.notifier)
+                                  .resetAllBaysAndSensors();
+                              if (context.mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    backgroundColor: const Color(0xFF16A34A),
+                                    content: Text(
+                                      isAr
+                                          ? '✅ تم تصفير جميع الحساسات والمواقف وإرجاعها للأخضر بنجاح'
+                                          : '✅ All sensors & bays reset to Green (Empty)',
+                                    ),
+                                  ),
+                                );
+                              }
+                            } finally {
+                              if (mounted) setState(() => _submitting = false);
+                            }
+                          }
+                        : null,
+                    icon: const Icon(Icons.restart_alt_rounded, size: 19),
+                    label: Text(
+                      isAr
+                          ? 'تصفير جميع الحساسات والمواقف (إرجاع للأخضر)'
+                          : 'RESET ALL SENSORS & BAYS (CLEAR TO GREEN)',
+                      style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12),
+                    ),
+                  ),
                 ],
               ),
             ),

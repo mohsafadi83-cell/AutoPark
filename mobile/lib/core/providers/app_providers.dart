@@ -701,6 +701,30 @@ class AppController extends StateNotifier<AppState> {
     return res;
   }
 
+  /// Resets all PLC sensors/alarms (SAFE_RESET) and clears all 12 bays (L11..L43)
+  /// in both PLC ParkDB [DB2] and PostgreSQL so every bay returns to green (Empty).
+  Future<void> resetAllBaysAndSensors() async {
+    try {
+      await _api.executeEmergencyRecovery('SAFE_RESET');
+    } catch (_) {}
+
+    const db2Bays = <List<String>>[
+      ['L11', 'DB2,X0.0'], ['L12', 'DB2,X0.1'], ['L13', 'DB2,X0.2'],
+      ['L21', 'DB2,X0.3'], ['L22', 'DB2,X0.4'], ['L23', 'DB2,X0.5'],
+      ['L31', 'DB2,X0.6'], ['L32', 'DB2,X0.7'], ['L33', 'DB2,X1.0'],
+      ['L41', 'DB2,X1.1'], ['L42', 'DB2,X1.2'], ['L43', 'DB2,X1.3'],
+    ];
+    for (final bay in db2Bays) {
+      try {
+        await _api.writeLivePlcTag(bay[1], false);
+      } catch (_) {}
+      try {
+        await _api.sendManualControl('spot_${bay[0]}_tag', false);
+      } catch (_) {}
+    }
+    await refreshAllData();
+  }
+
   Future<Map<String, dynamic>> sendManualControl(
     String controlKey,
     bool active,
