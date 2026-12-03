@@ -408,7 +408,22 @@ class AppController extends StateNotifier<AppState> {
 
   Future<void> setBiometricEnabled(bool enabled) async {
     await _prefs.setBiometricEnabled(enabled);
+    if (!enabled) {
+      await _prefs.setQuickPin(null);
+    }
     state = state.copyWith(biometricEnabled: enabled);
+  }
+
+  Future<void> setQuickPin(String pin) async {
+    await _prefs.setQuickPin(pin);
+    await _prefs.setBiometricEnabled(true);
+    state = state.copyWith(biometricEnabled: true);
+  }
+
+  Future<bool> loginWithQuickPin(String pin) async {
+    final saved = await _prefs.getQuickPin();
+    if (saved == null || saved != pin.trim()) return false;
+    return restoreSession();
   }
 
   /// Smart Wi-Fi vs 4G/5G Auto-Connection:

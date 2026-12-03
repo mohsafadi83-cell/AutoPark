@@ -146,6 +146,55 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
   Future<void> _unlockBiometric() async {
     final l10n = AppLocalizations.of(context);
+    final isAr = Localizations.localeOf(context).languageCode == 'ar';
+    if (identical(0, 0.0)) {
+      // Web / iPhone Safari Quick PIN Unlock
+      final pinCtrl = TextEditingController();
+      final entered = await showDialog<String>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: Text(isAr ? 'الفتح بالرقم السري (PIN)' : 'Quick PIN Unlock'),
+          content: TextField(
+            controller: pinCtrl,
+            keyboardType: TextInputType.number,
+            obscureText: true,
+            maxLength: 6,
+            autofocus: true,
+            decoration: InputDecoration(
+              labelText: isAr ? 'أدخل الرقم السري' : 'Enter your PIN',
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: Text(isAr ? 'إلغاء' : 'Cancel'),
+            ),
+            ElevatedButton(
+              onPressed: () => Navigator.of(ctx).pop(pinCtrl.text.trim()),
+              child: Text(isAr ? 'فتح' : 'Unlock'),
+            ),
+          ],
+        ),
+      );
+      if (entered == null || entered.isEmpty || !mounted) return;
+      setState(() {
+        _submitting = true;
+        _errorBanner = null;
+      });
+      try {
+        final ok = await ref
+            .read(appControllerProvider.notifier)
+            .loginWithQuickPin(entered);
+        if (!ok && mounted) {
+          setState(() => _errorBanner =
+              isAr ? 'الرقم السري غير صحيح.' : 'Invalid PIN code.');
+        }
+      } finally {
+        if (mounted) setState(() => _submitting = false);
+      }
+      return;
+    }
+
     setState(() {
       _submitting = true;
       _errorBanner = null;

@@ -109,6 +109,20 @@ class PreferencesStorage {
     await p.setBool(_kBiometricEnabled, enabled);
   }
 
+  Future<String?> getQuickPin() async {
+    final p = await _instance();
+    return p.getString('ap_quick_pin');
+  }
+
+  Future<void> setQuickPin(String? pin) async {
+    final p = await _instance();
+    if (pin == null || pin.isEmpty) {
+      await p.remove('ap_quick_pin');
+    } else {
+      await p.setString('ap_quick_pin', pin);
+    }
+  }
+
   Future<bool> getRememberMe() async {
     final p = await _instance();
     return p.getBool(_kRememberMe) ?? true;

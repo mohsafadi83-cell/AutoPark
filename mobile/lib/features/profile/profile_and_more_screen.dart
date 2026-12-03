@@ -407,17 +407,59 @@ class _ProfileAndMoreScreenState extends ConsumerState<ProfileAndMoreScreen> {
                     },
                   ),
                 ),
-                if (!kIsWeb) ...[
-                  const Divider(),
-                  SwitchListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: Text(l10n.enableBiometric),
-                    value: appState.biometricEnabled,
-                    onChanged: (v) => ref
-                        .read(appControllerProvider.notifier)
-                        .setBiometricEnabled(v),
+                const Divider(),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  secondary: const Icon(Icons.fingerprint_rounded),
+                  title: Text(
+                    kIsWeb
+                        ? (Localizations.localeOf(context).languageCode == 'ar'
+                            ? 'الفتح السريع بالبصمة / الرقم السري (PIN)'
+                            : 'Quick Unlock with PIN / Face ID')
+                        : l10n.enableBiometric,
                   ),
-                ],
+                  value: appState.biometricEnabled,
+                  onChanged: (v) async {
+                    final notifier = ref.read(appControllerProvider.notifier);
+                    if (!kIsWeb || !v) {
+                      await notifier.setBiometricEnabled(v);
+                      return;
+                    }
+                    final isAr = Localizations.localeOf(context).languageCode == 'ar';
+                    final pinCtrl = TextEditingController();
+                    final savedPin = await showDialog<String>(
+                      context: context,
+                      builder: (ctx) => AlertDialog(
+                        title: Text(isAr ? 'تعيين رقم سري سريع (PIN)' : 'Set Quick Unlock PIN'),
+                        content: TextField(
+                          controller: pinCtrl,
+                          keyboardType: TextInputType.number,
+                          obscureText: true,
+                          maxLength: 6,
+                          decoration: InputDecoration(
+                            labelText: isAr ? 'الرقم السري (4–6 أرقام)' : 'PIN Code (4–6 digits)',
+                          ),
+                        ),
+                        actions: [
+                          TextButton(
+                            onPressed: () => Navigator.of(ctx).pop(),
+                            child: Text(isAr ? 'إلغاء' : 'Cancel'),
+                          ),
+                          ElevatedButton(
+                            onPressed: () {
+                              final p = pinCtrl.text.trim();
+                              if (p.length >= 4) Navigator.of(ctx).pop(p);
+                            },
+                            child: Text(isAr ? 'حفظ وتفعيل' : 'Save & Enable'),
+                          ),
+                        ],
+                      ),
+                    );
+                    if (savedPin != null && savedPin.length >= 4) {
+                      await notifier.setQuickPin(savedPin);
+                    }
+                  },
+                ),
               ],
             ),
           ),
