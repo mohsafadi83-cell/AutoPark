@@ -133,7 +133,6 @@ class _MainShellScreenState extends ConsumerState<MainShellScreen> {
     final isAr = appState.locale.languageCode == 'ar';
     final sys = appState.systemStatus ?? appState.dashboard?.system;
     final isEStopActive = sys?.emergencyStop ?? false;
-    const canRelease = true;
 
     if (isEStopActive) {
       final confirmRelease = await showDialog<bool>(
@@ -151,31 +150,26 @@ class _MainShellScreenState extends ConsumerState<MainShellScreen> {
             ],
           ),
           content: Text(
-            canRelease
-                ? (isAr
-                    ? 'النظام متوقف حالياً في وضع الطوارئ.\nتأكد من خلو الموقف والمصاعد من أي عوائق قبل إلغاء إيقاف الطوارئ واستئناف العمل.'
-                    : 'The system is currently halted in Emergency Stop.\nVerify all bays and lifts are clear before releasing E-Stop.')
-                : (isAr
-                    ? 'إيقاف الطوارئ مفعّل حالياً وجميع المصاعد متوقفة بأمان.\nيرجى التواصل مع مدير النظام أو مهندس الصيانة لإلغاء حالة الطوارئ بأمان.'
-                    : 'Emergency Stop is currently active and all lifts are safely halted.\nPlease contact an Administrator or Maintenance Engineer to safely release E-Stop.'),
+            isAr
+                ? 'النظام متوقف حالياً في وضع الطوارئ.\nتأكد من خلو الموقف والمصاعد من أي عوائق قبل إلغاء إيقاف الطوارئ واستئناف العمل.'
+                : 'The system is currently halted in Emergency Stop.\nVerify all bays and lifts are clear before releasing E-Stop.',
           ),
           actions: [
             TextButton(
               onPressed: () => Navigator.of(ctx).pop(false),
               child: Text(isAr ? 'إغلاق' : 'Close'),
             ),
-            if (canRelease)
-              ElevatedButton.icon(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.statusOnline,
-                  foregroundColor: Colors.white,
-                ),
-                onPressed: () => Navigator.of(ctx).pop(true),
-                icon: const Icon(Icons.play_arrow_rounded),
-                label: Text(
-                  isAr ? 'إلغاء إيقاف الطوارئ' : 'Release E-Stop',
-                ),
+            ElevatedButton.icon(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.statusOnline,
+                foregroundColor: Colors.white,
               ),
+              onPressed: () => Navigator.of(ctx).pop(true),
+              icon: const Icon(Icons.play_arrow_rounded),
+              label: Text(
+                isAr ? 'إلغاء إيقاف الطوارئ' : 'Release E-Stop',
+              ),
+            ),
           ],
         ),
       );
