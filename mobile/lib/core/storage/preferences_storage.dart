@@ -133,6 +133,22 @@ class PreferencesStorage {
     await p.setBool(_kRememberMe, remember);
   }
 
+  static const _kSavedUsername = 'autopark_saved_username';
+
+  Future<String?> getSavedUsername() async {
+    final p = await _instance();
+    return p.getString(_kSavedUsername);
+  }
+
+  Future<void> setSavedUsername(String? username) async {
+    final p = await _instance();
+    if (username == null || username.trim().isEmpty) {
+      await p.remove(_kSavedUsername);
+    } else {
+      await p.setString(_kSavedUsername, username.trim());
+    }
+  }
+
   // Safe read-only cache (never caches or queues control commands!)
   Future<void> cacheUser(User user) async {
     final p = await _instance();

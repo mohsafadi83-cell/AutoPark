@@ -4,6 +4,7 @@ import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:local_auth/local_auth.dart';
 
 import '../config/app_config.dart';
@@ -497,6 +498,53 @@ class AppController extends StateNotifier<AppState> {
     return null;
   }
 
+  static const _kSavedPassKey = 'autopark_saved_password_v2';
+  static const _credSecureStorage = FlutterSecureStorage(
+    aOptions: AndroidOptions(
+      encryptedSharedPreferences: true,
+      resetOnError: true,
+    ),
+    iOptions: IOSOptions(
+      accessibility: KeychainAccessibility.first_unlock_this_device,
+    ),
+  );
+
+  Future<String?> getSavedUsername() => _prefs.getSavedUsername();
+
+  Future<bool> hasSavedBiometricCredentials() async {
+    if (kIsWeb) return false;
+    try {
+      final u = await _prefs.getSavedUsername();
+      if (u == null || u.isEmpty) return false;
+      final p = await _credSecureStorage.read(key: _kSavedPassKey);
+      return p != null && p.isNotEmpty;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<void> _saveLoginCredentials({
+    required String username,
+    required String password,
+    required bool rememberMe,
+  }) async {
+    try {
+      if (rememberMe) {
+        await _prefs.setSavedUsername(username.trim());
+        if (!kIsWeb) {
+          await _credSecureStorage.write(key: _kSavedPassKey, value: password);
+        }
+      } else {
+        await _prefs.setSavedUsername(null);
+        if (!kIsWeb) {
+          await _credSecureStorage.delete(key: _kSavedPassKey);
+        }
+      }
+    } catch (_) {
+      // Never block login on storage errors
+    }
+  }
+
   Future<void> login({
     required String username,
     required String password,
@@ -527,6 +575,13 @@ class AppController extends StateNotifier<AppState> {
       );
       user = retry.$1;
     }
+    // Persist username & secure password BEFORE updating auth state so LoginScreen
+    // unmounting can never interrupt credential persistence on Android, iOS, or Web.
+    await _saveLoginCredentials(
+      username: username,
+      password: password,
+      rememberMe: rememberMe,
+    );
     await _prefs.cacheUser(user);
     final hasPersisted = await _tokenStorage.hasPersistedSession();
     state = state.copyWith(
@@ -563,13 +618,18 @@ class AppController extends StateNotifier<AppState> {
     if (restored) return true;
     // If previous session expired (e.g. 15-min inactivity lock, sign-out, or server restart),
     // seamlessly re-authenticate using the Keystore/Keychain-saved credentials.
-    if (fallbackUsername != null &&
-        fallbackUsername.isNotEmpty &&
-        fallbackPassword != null &&
-        fallbackPassword.isNotEmpty) {
+    String? u = fallbackUsername;
+    String? p = fallbackPassword;
+    if ((u == null || u.isEmpty) || (p == null || p.isEmpty)) {
+      try {
+        u = await _prefs.getSavedUsername();
+        p = await _credSecureStorage.read(key: _kSavedPassKey);
+      } catch (_) {}
+    }
+    if (u != null && u.isNotEmpty && p != null && p.isNotEmpty) {
       await login(
-        username: fallbackUsername,
-        password: fallbackPassword,
+        username: u,
+        password: p,
         rememberMe: true,
       );
       return true;

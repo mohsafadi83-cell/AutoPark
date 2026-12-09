@@ -2,8 +2,6 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/config/app_config.dart';
 import '../../core/network/api_error.dart';
@@ -20,10 +18,6 @@ class LoginScreen extends ConsumerStatefulWidget {
 }
 
 class _LoginScreenState extends ConsumerState<LoginScreen> {
-  static const _secureStorage = FlutterSecureStorage();
-  static const _kSavedUser = 'autopark_saved_username';
-  static const _kSavedPass = 'autopark_saved_password';
-
   final _formKey = GlobalKey<FormState>();
   final _usernameCtrl = TextEditingController();
   final _passwordCtrl = TextEditingController();
@@ -45,26 +39,17 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
   Future<void> _loadSavedCredentials() async {
     try {
-      String? savedUser;
-      String? savedPass;
-      if (kIsWeb) {
-        final prefs = await SharedPreferences.getInstance();
-        savedUser = prefs.getString(_kSavedUser);
-      } else {
-        savedUser = await _secureStorage.read(key: _kSavedUser);
-        savedPass = await _secureStorage.read(key: _kSavedPass);
-      }
+      final notifier = ref.read(appControllerProvider.notifier);
+      final savedUser = await notifier.getSavedUsername();
+      final hasNativeCreds = await notifier.hasSavedBiometricCredentials();
       if (!mounted) return;
-      if (savedUser != null && savedUser.isNotEmpty) {
-        setState(() {
-          _usernameCtrl.text = savedUser!;
-          if (savedPass != null && savedPass.isNotEmpty) {
-            _passwordCtrl.text = savedPass;
-            _hasSavedNativeCreds = !kIsWeb;
-          }
+      setState(() {
+        if (savedUser != null && savedUser.isNotEmpty) {
+          _usernameCtrl.text = savedUser;
           _rememberMe = true;
-        });
-      }
+        }
+        _hasSavedNativeCreds = hasNativeCreds;
+      });
     } catch (_) {
       // Ignore storage read failures in headless test environments
     }
@@ -105,22 +90,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       _failedAttempts = 0;
       _lockoutUntilUtc = null;
       TextInput.finishAutofillContext(shouldSave: _rememberMe);
-      try {
-        if (kIsWeb) {
-          final prefs = await SharedPreferences.getInstance();
-          if (_rememberMe) {
-            await prefs.setString(_kSavedUser, userTrimmed);
-          } else {
-            await prefs.remove(_kSavedUser);
-          }
-        } else if (_rememberMe) {
-          await _secureStorage.write(key: _kSavedUser, value: userTrimmed);
-          await _secureStorage.write(key: _kSavedPass, value: pwdRaw);
-        } else {
-          await _secureStorage.delete(key: _kSavedUser);
-          await _secureStorage.delete(key: _kSavedPass);
-        }
-      } catch (_) {}
       _passwordCtrl.clear();
     } on ApiError catch (e) {
       if (!mounted) return;
@@ -213,18 +182,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       _errorBanner = null;
     });
     try {
-      String? savedUser;
-      String? savedPass;
-      try {
-        savedUser = await _secureStorage.read(key: _kSavedUser);
-        savedPass = await _secureStorage.read(key: _kSavedPass);
-      } catch (_) {}
       final ok = await ref
           .read(appControllerProvider.notifier)
           .loginWithBiometrics(
             localizedReason: l10n.biometricReason,
-            fallbackUsername: savedUser,
-            fallbackPassword: savedPass,
           );
       if (!ok && mounted) {
         setState(() => _errorBanner = isAr
