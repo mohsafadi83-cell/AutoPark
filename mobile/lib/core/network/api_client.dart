@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform, kIsWeb;
 
 import '../config/app_config.dart';
 import '../models/models.dart';
@@ -27,6 +28,19 @@ class ApiClient {
       InterceptorsWrapper(
         onRequest: (options, handler) async {
           options.headers['X-Client-Type'] = 'mobile';
+          if (kIsWeb) {
+            options.headers['X-Client-App'] = 'AutoPark Mobile Web (PWA)';
+          } else if (defaultTargetPlatform == TargetPlatform.iOS) {
+            options.headers['X-Client-App'] = 'AutoPark Mobile (iOS)';
+            options.headers['X-Device-Type'] = 'Mobile';
+            options.headers['X-Device-Name'] = 'iPhone (AutoPark App)';
+          } else if (defaultTargetPlatform == TargetPlatform.android) {
+            options.headers['X-Client-App'] = 'AutoPark Mobile (Android APK)';
+            options.headers['X-Device-Type'] = 'Mobile';
+            options.headers['X-Device-Name'] = 'Android Mobile (AutoPark App)';
+          } else {
+            options.headers['X-Client-App'] = 'AutoPark Mobile';
+          }
           if (_deviceId.isNotEmpty) {
             options.headers['X-Device-Id'] = _deviceId;
           }

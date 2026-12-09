@@ -73,6 +73,9 @@ powershell -NoProfile -ExecutionPolicy Bypass -Command ^
   "if (-not $ok) { Write-Host '      [WARN] Server did not respond within 20s - check the Server CMD window.' -ForegroundColor Yellow }"
 
 echo [5/5] Launching AutoPark Desktop Program ^(AutoPark.exe^)...
+if exist "%~dp0AutoPark_new.exe" (
+  move /Y "%~dp0AutoPark_new.exe" "%~dp0AutoPark.exe" >nul 2>&1
+)
 if exist "%~dp0AutoPark.exe" (
   start "" "%~dp0AutoPark.exe"
   echo       [OK] AutoPark.exe launched!

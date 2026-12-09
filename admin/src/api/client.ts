@@ -70,6 +70,7 @@ function isAuthPath(url: string | undefined): boolean {
 }
 
 api.interceptors.request.use((config: InternalAxiosRequestConfig) => {
+  config.headers.set('X-Client-App', 'AutoPark Web Admin');
   const token = tokenStore.getAccessToken();
   if (token && !isAuthPath(config.url)) {
     config.headers.set('Authorization', `Bearer ${token}`);

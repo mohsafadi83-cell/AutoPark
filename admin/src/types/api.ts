@@ -277,6 +277,10 @@ export interface AuditLog {
   entityId: string | null;
   ipAddress: string | null;
   userAgent: string | null;
+  clientApp?: string | null;
+  deviceType?: string | null;
+  deviceName?: string | null;
+  location?: string | null;
   details: object | null;
   createdAt: string;
 }

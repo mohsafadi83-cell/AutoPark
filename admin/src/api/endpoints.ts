@@ -245,6 +245,13 @@ export const devicesApi = {
 
 export const auditApi = {
   audit: (q?: Query) => get<Paginated<AuditLog>>('/audit', q),
+  exportAuditCsv: async (q?: Query): Promise<Blob> => {
+    const res = await api.get<Blob>('/audit/export', {
+      params: cleanParams(q),
+      responseType: 'blob',
+    });
+    return res.data;
+  },
   events: (q?: Query) => get<Paginated<SystemEvent>>('/events', q),
   history: (q?: Query) => get<Paginated<HistoryItem>>('/history', q),
   exportHistoryCsv: async (q?: Query): Promise<Blob> => {

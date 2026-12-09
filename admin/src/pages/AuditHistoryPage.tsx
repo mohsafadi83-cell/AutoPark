@@ -91,10 +91,11 @@ export const AuditHistoryPage: React.FC = () => {
   });
 
   const auditQuery = useQuery({
-    queryKey: ['audit', actionFilter, from, to, page, rowsPerPage],
+    queryKey: ['audit', actionFilter, search, from, to, page, rowsPerPage],
     queryFn: () =>
       auditApi.audit({
         action: actionFilter || undefined,
+        q: search || undefined,
         from: from || undefined,
         to: to || undefined,
         page: page + 1,
@@ -102,6 +103,25 @@ export const AuditHistoryPage: React.FC = () => {
       }),
     enabled: tab === 'audit' && canAudit,
   });
+
+  const handleExportAuditCsv = async () => {
+    try {
+      const blob = await auditApi.exportAuditCsv({
+        action: actionFilter || undefined,
+        q: search || undefined,
+        from: from || undefined,
+        to: to || undefined,
+      });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `autopark-activity-log-${new Date().toISOString().slice(0, 10)}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      notify(errorMessage(err, t), 'error');
+    }
+  };
 
   const handleExportCsv = async () => {
     try {
@@ -129,6 +149,11 @@ export const AuditHistoryPage: React.FC = () => {
         <Stack direction="row" spacing={1}>
           {tab === 'history' && canHistory && (
             <Button variant="outlined" startIcon={<DownloadIcon />} onClick={() => void handleExportCsv()}>
+              {t('history.exportCsv')}
+            </Button>
+          )}
+          {tab === 'audit' && canAudit && (
+            <Button variant="outlined" startIcon={<DownloadIcon />} onClick={() => void handleExportAuditCsv()}>
               {t('history.exportCsv')}
             </Button>
           )}
@@ -413,40 +438,73 @@ export const AuditHistoryPage: React.FC = () => {
               <Table size="small">
                 <TableHead>
                   <TableRow>
+                    <TableCell>{t('common.createdAt')}</TableCell>
                     <TableCell>{t('audit.user')}</TableCell>
                     <TableCell>{t('audit.action')}</TableCell>
-                    <TableCell>{t('audit.entity')}</TableCell>
+                    <TableCell>Program / App</TableCell>
+                    <TableCell>Device (PC / Laptop / Mobile)</TableCell>
                     <TableCell>{t('audit.ip')}</TableCell>
+                    <TableCell>Location</TableCell>
                     <TableCell>{t('audit.details')}</TableCell>
-                    <TableCell>{t('common.createdAt')}</TableCell>
                   </TableRow>
                 </TableHead>
                 <TableBody>
                   {auditQuery.isLoading ? (
                     <TableRow>
-                      <TableCell colSpan={6} align="center" sx={{ py: 4 }}>
+                      <TableCell colSpan={8} align="center" sx={{ py: 4 }}>
                         <CircularProgress size={24} />
                       </TableCell>
                     </TableRow>
                   ) : !auditQuery.data?.items.length ? (
                     <TableRow>
-                      <TableCell colSpan={6} align="center" sx={{ py: 4 }}>
+                      <TableCell colSpan={8} align="center" sx={{ py: 4 }}>
                         {t('common.noData')}
                       </TableCell>
                     </TableRow>
                   ) : (
                     auditQuery.data.items.map((log) => (
                       <TableRow key={log.id} hover>
-                        <TableCell>{log.username ?? log.userId ?? t('common.none')}</TableCell>
-                        <TableCell sx={{ fontFamily: 'monospace', fontWeight: 700 }}>{log.action}</TableCell>
+                        <TableCell sx={{ whiteSpace: 'nowrap' }}>
+                          {new Date(log.createdAt).toLocaleString()}
+                        </TableCell>
+                        <TableCell sx={{ fontWeight: 600 }}>
+                          {log.username ?? log.userId ?? t('common.none')}
+                        </TableCell>
                         <TableCell>
-                          {log.entity ? `${log.entity} ${log.entityId ?? ''}` : t('common.none')}
+                          <Chip
+                            size="small"
+                            variant="outlined"
+                            color={
+                              log.action.includes('FAILED') || log.action.includes('ESTOP')
+                                ? 'error'
+                                : log.action.includes('LOGIN') || log.action.includes('PARK')
+                                  ? 'success'
+                                  : log.action.includes('LOGOUT') || log.action.includes('RELEASE')
+                                    ? 'warning'
+                                    : 'info'
+                            }
+                            label={log.action}
+                            sx={{ fontFamily: 'monospace', fontWeight: 700 }}
+                          />
                         </TableCell>
-                        <TableCell sx={{ fontFamily: 'monospace' }}>{log.ipAddress ?? t('common.none')}</TableCell>
+                        <TableCell sx={{ whiteSpace: 'nowrap' }}>
+                          {log.clientApp || t('common.none')}
+                        </TableCell>
+                        <TableCell sx={{ whiteSpace: 'nowrap' }}>
+                          {log.deviceType || log.deviceName
+                            ? `${log.deviceType ?? ''} — ${log.deviceName ?? ''}`.replace(/^ — | — $/g, '')
+                            : t('common.none')}
+                        </TableCell>
+                        <TableCell sx={{ fontFamily: 'monospace', whiteSpace: 'nowrap' }}>
+                          {log.ipAddress ?? t('common.none')}
+                        </TableCell>
+                        <TableCell sx={{ whiteSpace: 'nowrap' }}>
+                          {log.location || t('common.none')}
+                        </TableCell>
                         <TableCell sx={{ maxWidth: 260, overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                          {log.details ? JSON.stringify(log.details) : t('common.none')}
+                          {log.entity ? `${log.entity}${log.entityId ? ' ' + log.entityId : ''} ` : ''}
+                          {log.details ? JSON.stringify(log.details) : ''}
                         </TableCell>
-                        <TableCell>{new Date(log.createdAt).toLocaleString()}</TableCell>
                       </TableRow>
                     ))
                   )}

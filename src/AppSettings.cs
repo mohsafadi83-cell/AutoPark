@@ -1615,6 +1615,10 @@ namespace AutoPark
             req.Timeout = isWrite ? 15000 : 6000;
             req.ReadWriteTimeout = isWrite ? 15000 : 6000;
             req.ContentType = "application/json; charset=utf-8";
+            req.Headers["X-Client-Type"] = "desktop";
+            req.Headers["X-Client-App"] = "AutoPark Desktop (EXE)";
+            req.Headers["X-Device-Type"] = "PC / Desktop";
+            try { req.Headers["X-Device-Name"] = Environment.MachineName + " (Windows)"; } catch { }
             if (!string.IsNullOrEmpty(BackendToken))
                 req.Headers["Authorization"] = "Bearer " + BackendToken;
 

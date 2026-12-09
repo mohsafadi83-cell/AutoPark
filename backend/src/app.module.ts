@@ -1,4 +1,4 @@
-import { Controller, Get, Global, HttpCode, Inject, Module, Post } from '@nestjs/common';
+import { Controller, Get, Global, HttpCode, Inject, MiddlewareConsumer, Module, NestModule, Post } from '@nestjs/common';
 import { APP_FILTER, APP_GUARD } from '@nestjs/core';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { AllExceptionsFilter } from './common/all-exceptions.filter';
@@ -9,6 +9,7 @@ import { APP_CONFIG, AppConfig, loadConfig } from './config/app.config';
 import { DatabaseModule } from './database/database.module';
 import { AlarmsModule } from './modules/alarms/alarms.module';
 import { AuditModule, AuditService } from './modules/audit/audit.module';
+import { RequestContextMiddleware } from './modules/audit/request-context';
 import { AuthModule } from './modules/auth/auth.module';
 import { DevicesModule } from './modules/devices/devices.module';
 import { IndustrialModule } from './modules/industrial/industrial.module';
@@ -124,4 +125,8 @@ export class ConfigProviderModule {}
     { provide: APP_GUARD, useClass: ThrottlerGuard },
   ],
 })
-export class AppModule {}
+export class AppModule implements NestModule {
+  configure(consumer: MiddlewareConsumer) {
+    consumer.apply(RequestContextMiddleware).forRoutes('*');
+  }
+}
