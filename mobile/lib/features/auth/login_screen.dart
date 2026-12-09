@@ -30,6 +30,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   bool _obscurePassword = true;
   bool _rememberMe = true;
   bool _submitting = false;
+  bool _hasSavedNativeCreds = false;
   String? _errorBanner;
   int _failedAttempts = 0;
   DateTime? _lockoutUntilUtc;
@@ -59,6 +60,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           _usernameCtrl.text = savedUser!;
           if (savedPass != null && savedPass.isNotEmpty) {
             _passwordCtrl.text = savedPass;
+            _hasSavedNativeCreds = !kIsWeb;
           }
           _rememberMe = true;
         });
@@ -211,10 +213,36 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       _errorBanner = null;
     });
     try {
+      String? savedUser;
+      String? savedPass;
+      try {
+        savedUser = await _secureStorage.read(key: _kSavedUser);
+        savedPass = await _secureStorage.read(key: _kSavedPass);
+      } catch (_) {}
       final ok = await ref
           .read(appControllerProvider.notifier)
-          .loginWithBiometrics(localizedReason: l10n.biometricReason);
+          .loginWithBiometrics(
+            localizedReason: l10n.biometricReason,
+            fallbackUsername: savedUser,
+            fallbackPassword: savedPass,
+          );
       if (!ok && mounted) {
+        setState(() => _errorBanner = isAr
+            ? 'لم تكتمل المصادقة بالبصمة أو انتهت الجلسة. يرجى تسجيل الدخول بكلمة المرور مرة واحدة.'
+            : 'Biometric authentication did not complete or session expired. Please sign in once with your password.');
+      }
+    } on ApiError catch (e) {
+      if (mounted) {
+        setState(() => _errorBanner = e.localizedMessage(l10n));
+      }
+    } on PlatformException catch (e) {
+      if (mounted) {
+        setState(() => _errorBanner = isAr
+            ? 'تعذر تشغيل البصمة / Face ID على هذا الجهاز (${e.code}).'
+            : 'Biometric / Face ID unavailable on this device (${e.code}).');
+      }
+    } catch (_) {
+      if (mounted) {
         setState(() => _errorBanner = l10n.errGeneric);
       }
     } finally {
@@ -567,8 +595,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                               : const Icon(Icons.login_rounded),
                           label: Text(l10n.signIn),
                         ),
-                        if (appState.hasPersistedSession &&
-                            appState.biometricEnabled) ...[
+                        if (appState.biometricEnabled &&
+                            (appState.hasPersistedSession ||
+                                (!kIsWeb && _hasSavedNativeCreds))) ...[
                           const SizedBox(height: 10),
                           OutlinedButton.icon(
                             key: const Key('quick_unlock_button'),

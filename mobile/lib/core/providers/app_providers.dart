@@ -410,8 +410,16 @@ class AppController extends StateNotifier<AppState> {
     await _prefs.setBiometricEnabled(enabled);
     if (!enabled) {
       await _prefs.setQuickPin(null);
+    } else {
+      final currentTokens = await _tokenStorage.read();
+      if (currentTokens != null) {
+        await _tokenStorage.save(currentTokens, persist: true);
+      }
     }
-    state = state.copyWith(biometricEnabled: enabled);
+    state = state.copyWith(
+      biometricEnabled: enabled,
+      hasPersistedSession: await _tokenStorage.hasPersistedSession(),
+    );
   }
 
   Future<void> setQuickPin(String pin) async {
@@ -531,7 +539,11 @@ class AppController extends StateNotifier<AppState> {
     await refreshAllData();
   }
 
-  Future<bool> loginWithBiometrics({required String localizedReason}) async {
+  Future<bool> loginWithBiometrics({
+    required String localizedReason,
+    String? fallbackUsername,
+    String? fallbackPassword,
+  }) async {
     final auth = LocalAuthentication();
     final canCheck =
         await auth.canCheckBiometrics || await auth.isDeviceSupported();
@@ -547,7 +559,22 @@ class AppController extends StateNotifier<AppState> {
     // Allow iOS Face ID / Android biometric sheet to dismiss before network calls
     await Future<void>.delayed(const Duration(milliseconds: 250));
     await _autoSelectBestHost();
-    return restoreSession();
+    final restored = await restoreSession();
+    if (restored) return true;
+    // If previous session expired (e.g. 15-min inactivity lock, sign-out, or server restart),
+    // seamlessly re-authenticate using the Keystore/Keychain-saved credentials.
+    if (fallbackUsername != null &&
+        fallbackUsername.isNotEmpty &&
+        fallbackPassword != null &&
+        fallbackPassword.isNotEmpty) {
+      await login(
+        username: fallbackUsername,
+        password: fallbackPassword,
+        rememberMe: true,
+      );
+      return true;
+    }
+    return false;
   }
 
   Future<bool> restoreSession({bool throwOnAuthError = false}) async {
