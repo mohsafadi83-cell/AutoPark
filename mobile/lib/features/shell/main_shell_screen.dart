@@ -129,10 +129,11 @@ class _MainShellScreenState extends ConsumerState<MainShellScreen> {
   Future<void> _onEStopPressed() async {
     if (_estopBusy) return;
     final appState = ref.read(appControllerProvider);
+    if (!(appState.user?.isSuperAdmin ?? false)) return;
     final isAr = appState.locale.languageCode == 'ar';
     final sys = appState.systemStatus ?? appState.dashboard?.system;
     final isEStopActive = sys?.emergencyStop ?? false;
-    final canRelease = appState.user?.canAcknowledgeAlarms ?? false;
+    const canRelease = true;
 
     if (isEStopActive) {
       final confirmRelease = await showDialog<bool>(
@@ -314,47 +315,48 @@ class _MainShellScreenState extends ConsumerState<MainShellScreen> {
           ],
         ),
         actions: [
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 2),
-            child: ElevatedButton.icon(
-              onPressed: _estopBusy ? null : _onEStopPressed,
-              style: ElevatedButton.styleFrom(
-                backgroundColor: isEStopActive
-                    ? const Color(0xFF991B1B)
-                    : AppColors.statusError,
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 0),
-                minimumSize: const Size(0, 34),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(20),
-                  side: BorderSide(
-                    color: isEStopActive ? Colors.amberAccent : Colors.white38,
-                    width: isEStopActive ? 1.8 : 1,
+          if (appState.user?.isSuperAdmin ?? false)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 2),
+              child: ElevatedButton.icon(
+                onPressed: _estopBusy ? null : _onEStopPressed,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: isEStopActive
+                      ? const Color(0xFF991B1B)
+                      : AppColors.statusError,
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 0),
+                  minimumSize: const Size(0, 34),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(20),
+                    side: BorderSide(
+                      color: isEStopActive ? Colors.amberAccent : Colors.white38,
+                      width: isEStopActive ? 1.8 : 1,
+                    ),
+                  ),
+                ),
+                icon: _estopBusy
+                    ? const SizedBox(
+                        width: 14,
+                        height: 14,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
+                      )
+                    : const Icon(Icons.emergency_rounded, size: 17),
+                label: Text(
+                  isEStopActive
+                      ? (isAr ? 'طوارئ!' : 'STOPPED')
+                      : 'E-STOP',
+                  style: const TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w900,
+                    letterSpacing: 0.4,
                   ),
                 ),
               ),
-              icon: _estopBusy
-                  ? const SizedBox(
-                      width: 14,
-                      height: 14,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: Colors.white,
-                      ),
-                    )
-                  : const Icon(Icons.emergency_rounded, size: 17),
-              label: Text(
-                isEStopActive
-                    ? (isAr ? 'طوارئ!' : 'STOPPED')
-                    : 'E-STOP',
-                style: const TextStyle(
-                  fontSize: 11.5,
-                  fontWeight: FontWeight.w900,
-                  letterSpacing: 0.4,
-                ),
-              ),
             ),
-          ),
           if (!isRegularEmployee && (appState.user?.canMonitorSystem ?? false))
             IconButton(
               tooltip: l10n.monitoringScreenTitle,

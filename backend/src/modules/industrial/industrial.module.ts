@@ -3,6 +3,7 @@ import { IsBoolean, IsDefined, IsIn, IsInt, IsOptional, IsString, Max, Min } fro
 import { AuthUser, CurrentUser, ReqMeta, RequestMeta, RequirePermissions } from '../../common/decorators';
 import { CommandStatus, RequestType } from '../../common/enums';
 import { PaginationQuery } from '../../common/pagination';
+import { Role } from '../../common/enums';
 import { hasPermission, Permission } from '../../common/permissions';
 import { MockScenario } from './adapters/mock-industrial.adapter';
 import { EmergencyRecoveryAction, SiemensS7Adapter } from './adapters/siemens-s7.adapter';
@@ -89,8 +90,8 @@ export class IndustrialControllerHttp {
   }
 
   /**
-   * Emergency Stop (ESTOP_ON) is safety-critical and allowed for ALL authenticated user roles.
-   * Releasing / resetting E-Stop (ESTOP_OFF, SAFE_RESET, etc.) requires ALARMS_ACKNOWLEDGE permission.
+   * Emergency Stop (ESTOP_ON / ESTOP_OFF) is strictly restricted to SUPER_ADMIN only
+   * (used to halt/release the lift for maintenance or emergencies).
    */
   @Post('industrial/s7/recovery')
   executeEmergencyRecovery(
@@ -100,6 +101,14 @@ export class IndustrialControllerHttp {
   ) {
     const action = body?.action;
     if (!action) throw new BadRequestException('action is required');
+    if (action === 'ESTOP_ON' || action === 'ESTOP_OFF') {
+      if (user.role !== Role.SUPER_ADMIN) {
+        throw new ForbiddenException(
+          'Only SUPER_ADMIN can activate or deactivate Emergency Stop. / تفعيل أو إلغاء إيقاف الطوارئ مقتصر على الـ Super Admin فقط.',
+        );
+      }
+      return this.industrial.executeEmergencyRecovery(action, user, meta);
+    }
     const employeeAllowedActions = new Set([
       'RETURN_PARK',
       'PAUSE_LIFT',
@@ -107,12 +116,11 @@ export class IndustrialControllerHttp {
       'RESET_ALL_BAYS',
     ]);
     if (
-      action !== 'ESTOP_ON' &&
       !(employeeAllowedActions.has(action) && hasPermission(user.role, Permission.PARKING_REQUEST)) &&
       !hasPermission(user.role, Permission.ALARMS_ACKNOWLEDGE)
     ) {
       throw new ForbiddenException(
-        'Only authorized supervisors/engineers can release Emergency Stop. / إلغاء إيقاف الطوارئ مقتصر على المشرفين أو مدير النظام فقط.',
+        'Only authorized supervisors/engineers can run this recovery action. / هذا الإجراء مقتصر على المشرفين أو مدير النظام فقط.',
       );
     }
     return this.industrial.executeEmergencyRecovery(action, user, meta);

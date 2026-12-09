@@ -35,7 +35,7 @@ import { SIMULATION_SCENARIOS, type SimulationScenario } from '../types/api';
 
 export const DashboardPage: React.FC = () => {
   const { t } = useTranslation();
-  const { can } = useAuth();
+  const { can, user } = useAuth();
   const { notify } = useToast();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -383,7 +383,11 @@ export const DashboardPage: React.FC = () => {
             </Stack>
           )}
           <Stack direction="row" flexWrap="wrap" gap={1}>
-            {SIMULATION_SCENARIOS.map((sc) => (
+            {SIMULATION_SCENARIOS.filter(
+              (sc) =>
+                user?.role === 'SUPER_ADMIN' ||
+                (sc !== 'EMERGENCY_STOP' && sc !== 'CLEAR_EMERGENCY'),
+            ).map((sc) => (
               <Button
                 key={sc}
                 size="small"

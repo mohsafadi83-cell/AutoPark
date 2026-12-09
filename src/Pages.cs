@@ -50,12 +50,15 @@ namespace AutoPark
             btnRetrieve.Enabled = shell.CurrentUser.CanControl;
             btnRetrieve.Click += delegate { OpenOperationDialog("RETRIEVE", null); };
 
-            // Main Emergency Stop / Recovery Button
+            // Main Emergency Stop / Recovery Button (SUPER_ADMIN only)
+            bool isSuperAdmin = string.Equals(shell.CurrentUser.Role, "SUPER_ADMIN", StringComparison.OrdinalIgnoreCase);
             _btnEStop = MakeActionBtn(Loc.T("🔴 E-Stop", "🔴 إيقاف طارئ"), Icons.Shield, Theme.Err, Color.FromArgb(185, 28, 28), 144, false);
             _btnEStop.ForeColor = Color.White;
-            _btnEStop.Enabled = shell.CurrentUser.CanControl;
+            _btnEStop.Enabled = isSuperAdmin;
+            _btnEStop.Visible = isSuperAdmin;
             _btnEStop.Click += delegate
             {
+                if (!isSuperAdmin) return;
                 var stE = ParkState.Instance;
                 if (!stE.EmergencyStop)
                 {
@@ -147,7 +150,8 @@ namespace AutoPark
             }
 
             topBar.Controls.Add(navFlow);
-            topBar.Controls.Add(Theme.Holder(_btnEStop, endDock, 148, new Padding(4, 2, 4, 8)));
+            if (isSuperAdmin)
+                topBar.Controls.Add(Theme.Holder(_btnEStop, endDock, 148, new Padding(4, 2, 4, 8)));
 
             // Auto-adjust topBar height if buttons wrap to a second row on smaller screens
             topBar.Resize += delegate
@@ -199,7 +203,9 @@ namespace AutoPark
 
             var simBtn = MakeActionBtn(Loc.T("PLC / E-Stop Sim", "محاكاة طوارئ / PLC"), Icons.Shield, Theme.AmberSoft, Theme.AmberSoft, 165, false);
             simBtn.ForeColor = Theme.Amber;
-            simBtn.Click += delegate { ToggleSimulationMenu(simBtn); };
+            simBtn.Visible = isSuperAdmin;
+            simBtn.Enabled = isSuperAdmin;
+            simBtn.Click += delegate { if (isSuperAdmin) ToggleSimulationMenu(simBtn); };
 
             _lblAutoRefresh = Theme.Label(
                 Loc.T("🔄 Auto-Refresh every 15s — Last: ", "🔄 تحديث تلقائي كل 15 ثانية — آخر تحديث: ") + DateTime.Now.ToString("HH:mm:ss"),

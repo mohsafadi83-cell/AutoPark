@@ -79,6 +79,8 @@ class User {
 
   bool get isAdmin => role == 'SUPER_ADMIN' || role == 'SYSTEM_ADMIN';
 
+  bool get isSuperAdmin => role == 'SUPER_ADMIN';
+
   bool get canViewAudit => hasPermission(Permission.auditView);
 
   factory User.fromJson(Map<String, dynamic> json) => User(

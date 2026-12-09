@@ -154,7 +154,7 @@ class _MonitoringScreenState extends ConsumerState<MonitoringScreen> {
                       spacing: 8,
                       runSpacing: 8,
                       children: [
-                        if (!isEStop)
+                        if ((appState.user?.isSuperAdmin ?? false) && !isEStop)
                           FilledButton.icon(
                             style: FilledButton.styleFrom(
                               backgroundColor: AppColors.statusError,
@@ -167,19 +167,20 @@ class _MonitoringScreenState extends ConsumerState<MonitoringScreen> {
                             icon: const Icon(Icons.stop_circle_rounded, size: 18),
                             label: Text(isAr ? 'إيقاف طارئ (E-Stop)' : 'Emergency Stop'),
                           )
-                        else ...[
-                          FilledButton.icon(
-                            style: FilledButton.styleFrom(
-                              backgroundColor: AppColors.statusOnline,
+                        else if (isEStop) ...[
+                          if (appState.user?.isSuperAdmin ?? false)
+                            FilledButton.icon(
+                              style: FilledButton.styleFrom(
+                                backgroundColor: AppColors.statusOnline,
+                              ),
+                              onPressed: () => _runRecovery(
+                                'ESTOP_OFF',
+                                'Emergency Stop Cleared',
+                                'تم إلغاء الطوارئ',
+                              ),
+                              icon: const Icon(Icons.play_arrow_rounded, size: 18),
+                              label: Text(isAr ? 'إلغاء الطوارئ' : 'Clear E-Stop'),
                             ),
-                            onPressed: () => _runRecovery(
-                              'ESTOP_OFF',
-                              'Emergency Stop Cleared',
-                              'تم إلغاء الطوارئ',
-                            ),
-                            icon: const Icon(Icons.play_arrow_rounded, size: 18),
-                            label: Text(isAr ? 'إلغاء الطوارئ' : 'Clear E-Stop'),
-                          ),
                           OutlinedButton.icon(
                             onPressed: () => _runRecovery(
                               'COMPLETE_SEQ',
