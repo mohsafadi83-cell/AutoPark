@@ -764,46 +764,41 @@ class _ParkingMapScreenState extends ConsumerState<ParkingMapScreen> {
               ),
             ),
             child: Padding(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Text(
-                        isAr ? 'إجراءات الموقف المحدد' : 'Selected Bay Actions',
-                        style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                              fontWeight: FontWeight.w800,
-                            ),
+                        isAr ? 'إجراءات الموقف' : 'Selected Bay Actions',
+                        style: const TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w800,
+                        ),
                       ),
-                      if (selectedSpace != null)
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          selectedSpace == null
+                              ? (isAr
+                                  ? '• اضغط على أي موقف أعلاه لتحديده'
+                                  : '• Tap any bay above to select')
+                              : '• ${selectedSpace.spaceNumber} (${selectedSpace.zone}) — ${_floorDescription(selectedSpace.level, isAr)}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                                fontSize: 10.5,
+                              ),
+                        ),
+                      ),
+                      if (selectedSpace != null) ...[
+                        const SizedBox(width: 6),
                         SpaceStatusBadge(status: selectedSpace.status),
+                      ],
                     ],
                   ),
-                  const SizedBox(height: 8),
-                  if (selectedSpace == null)
-                    Text(
-                      isAr
-                          ? 'اضغط على أي موقف من الخريطة أعلاه لتحديده (التحديد لا يحرّك المصعد تلقائياً).'
-                          : 'Tap any bay on the map above to select it (selecting a bay never moves the lift automatically).',
-                      style: Theme.of(context).textTheme.bodySmall,
-                    )
-                  else ...[
-                    Text(
-                      isAr
-                          ? 'الموقف المحدد: ${selectedSpace.spaceNumber} — ${selectedSpace.zone}'
-                          : 'Selected Bay: ${selectedSpace.spaceNumber} — ${selectedSpace.zone}',
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w800,
-                        fontSize: 15,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      _floorDescription(selectedSpace.level, isAr),
-                      style: Theme.of(context).textTheme.bodySmall,
-                    ),
+                  if (selectedSpace != null) ...[
                     const SizedBox(height: 12),
                     if (selectedSpace.status == SpaceStatus.available) ...[
                       ElevatedButton.icon(

@@ -12,7 +12,7 @@ class AppConfig {
   static const String _defineBaseUrl =
       String.fromEnvironment('API_BASE_URL', defaultValue: '');
 
-  static const String appVersion = '2.3.6';
+  static const String appVersion = '2.4.6';
   static const String apiPrefix = '/api/v1';
   static const String realtimeNamespace = '/realtime';
 
