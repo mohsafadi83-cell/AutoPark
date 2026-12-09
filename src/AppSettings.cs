@@ -1276,6 +1276,17 @@ namespace AutoPark
             return resp;
         }
 
+        public string CreateUserOnBackend(string fullName, string username, string email, string password, string role)
+        {
+            if (string.IsNullOrEmpty(BackendToken)) return "NO_BACKEND_TOKEN";
+            string body = "{\"fullName\":\"" + EscapeJson(fullName)
+                + "\",\"username\":\"" + EscapeJson(username)
+                + "\",\"email\":\"" + EscapeJson(email)
+                + "\",\"password\":\"" + EscapeJson(password)
+                + "\",\"role\":\"" + EscapeJson(role) + "\"}";
+            return HttpSend("POST", ApiBaseUrl + "/users", body);
+        }
+
         public void SetDeviceWhitelistPolicyOnBackend(bool enforce)
         {
             EnforceDeviceWhitelist = enforce;

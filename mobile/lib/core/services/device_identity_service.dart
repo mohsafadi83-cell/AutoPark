@@ -73,6 +73,9 @@ class DeviceIdentityService {
   static String _macFromDeviceId(String id) {
     final hex = id.toUpperCase().replaceAll(RegExp(r'[^0-9A-F]'), '');
     final padded = hex.padRight(12, '0').substring(0, 12);
-    return _formatMac(padded);
+    // Set IEEE 802 locally-administered unicast bit so the generated MAC is always valid & unique
+    final b0 = (int.parse(padded.substring(0, 2), radix: 16) | 0x02) & 0xFE;
+    final b0Hex = b0.toRadixString(16).toUpperCase().padLeft(2, '0');
+    return _formatMac('$b0Hex${padded.substring(2)}');
   }
 }

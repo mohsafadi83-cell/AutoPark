@@ -2010,7 +2010,7 @@ namespace AutoPark
             _cmbUser.SetBounds(206, 54, 150, 32);
             _cmbUser.Items.Add("");
             foreach (var u in shell.Settings.Users.Values)
-                if (u.Role != "CUSTOMER") _cmbUser.Items.Add(u.Username);
+                _cmbUser.Items.Add(u.Username);
             topCard.Controls.Add(capUser);
             topCard.Controls.Add(_cmbUser);
 
@@ -2045,6 +2045,16 @@ namespace AutoPark
                     ? Loc.T("⏳ MAC Service set to ON — click 'Save' to apply.", "⏳ تم اختيار تفعيل خدمة الـ MAC — اضغط «حفظ» للتطبيق.")
                     : Loc.T("⏳ MAC Service set to OFF — click 'Save' to disable.", "⏳ تم اختيار إيقاف خدمة الـ MAC — اضغط «حفظ» للإلغاء.");
             };
+
+            var btnNewUser = new ModernButton
+            {
+                Text = Loc.T("👤 New User", "👤 مستخدم جديد"),
+                IconGlyph = Icons.User,
+                BaseColor = Color.FromArgb(14, 116, 144),
+                HoverColor = Color.FromArgb(21, 94, 117)
+            };
+            btnNewUser.SetBounds(620, 98, 145, 36);
+            btnNewUser.Click += delegate { ShowCreateUserFromMacDialog(); };
 
             var btnSaveMac = new ModernButton
             {
@@ -2084,7 +2094,7 @@ namespace AutoPark
             btnRefresh.SetBounds(956, 98, 155, 36);
             btnRefresh.Click += delegate { RefreshDevices(); };
 
-            topCard.Controls.AddRange(new Control[] { lblTitle, btnAdd, _chkEnforce, btnSaveMac, _lblInfo, btnRefresh });
+            topCard.Controls.AddRange(new Control[] { lblTitle, btnAdd, _chkEnforce, btnNewUser, btnSaveMac, _lblInfo, btnRefresh });
 
             var gridCard = new Card { Dock = DockStyle.Fill, Padding = new Padding(12) };
             _grid = VehiclesPage.CreateStyledGrid();
@@ -2163,6 +2173,100 @@ namespace AutoPark
             RefreshDevices();
         }
 
+        void ShowCreateUserFromMacDialog()
+        {
+            var dlg = new Form
+            {
+                Text = Loc.T("Create User & Assign Permissions", "إضافة مستخدم جديد وتحديد الصلاحيات"),
+                Size = new Size(460, 410),
+                StartPosition = FormStartPosition.CenterParent,
+                FormBorderStyle = FormBorderStyle.FixedDialog,
+                MaximizeBox = false,
+                MinimizeBox = false,
+                BackColor = Theme.Surface,
+                RightToLeft = Loc.IsArabic ? RightToLeft.Yes : RightToLeft.No,
+                RightToLeftLayout = Loc.IsArabic
+            };
+
+            var tbFull = MakeField(dlg, Loc.T("Employee Full Name:", "الاسم الكامل للموظف:"), 22, 34, 400);
+            var tbUser = MakeField(dlg, Loc.T("Username (for login):", "اسم المستخدم (للدخول):"), 22, 92, 400);
+            var tbPass = MakeField(dlg, Loc.T("Password (min 8 chars, e.g. Emp@1234):", "كلمة المرور (8 أحرف على الأقل مثل Emp@1234):"), 22, 150, 400);
+            tbPass.UseSystemPasswordChar = true;
+            var tbEmail = MakeField(dlg, Loc.T("Email (optional):", "البريد الإلكتروني (اختياري):"), 22, 208, 400);
+
+            var capRole = Theme.Label(Loc.T("Role / Permissions:", "الصلاحية (الدور):"), Theme.F(8.5f), Theme.Muted);
+            capRole.SetBounds(22, 248, 400, 16);
+            var cmbRole = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Font = Theme.F(9.8f) };
+            cmbRole.SetBounds(22, 266, 400, 32);
+            cmbRole.Items.AddRange(new object[] { "EMPLOYEE", "PARKING_ATTENDANT", "CUSTOMER", "OPERATOR", "MAINTENANCE_ENGINEER", "SYSTEM_ADMIN" });
+            cmbRole.SelectedIndex = 0;
+            dlg.Controls.Add(capRole);
+            dlg.Controls.Add(cmbRole);
+
+            var btnCreate = new ModernButton
+            {
+                Text = Loc.T("Create User", "إنشاء المستخدم"),
+                IconGlyph = Icons.Check,
+                BaseColor = Theme.Primary,
+                HoverColor = Theme.PrimaryHover
+            };
+            btnCreate.SetBounds(22, 316, 195, 38);
+            btnCreate.Click += delegate
+            {
+                string full = tbFull.Text.Trim();
+                string uname = tbUser.Text.Trim();
+                string pwd = tbPass.Text;
+                string role = Convert.ToString(cmbRole.SelectedItem) ?? "EMPLOYEE";
+                string email = string.IsNullOrWhiteSpace(tbEmail.Text) ? (uname + "@autopark.jo") : tbEmail.Text.Trim();
+                if (string.IsNullOrEmpty(full) || string.IsNullOrEmpty(uname) || pwd.Length < 8)
+                {
+                    Loc.ShowMsg("Enter full name, username, and password (min 8 chars).",
+                        "يرجى إدخال الاسم الكامل واسم المستخدم وكلمة مرور لا تقل عن 8 أحرف.",
+                        "Validation", "تنبيه", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    return;
+                }
+                try
+                {
+                    ParkState.Instance.CreateUserOnBackend(full, uname, email, pwd, role);
+                    _shell.Settings.Users[uname.ToLowerInvariant()] = new UserAccount
+                    {
+                        Username = uname,
+                        FullName = full,
+                        Email = email,
+                        Role = role,
+                        Password = pwd
+                    };
+                    _shell.Settings.Save();
+                    if (!_cmbUser.Items.Contains(uname)) _cmbUser.Items.Add(uname);
+                    _txtEmpName.Text = full;
+                    _cmbUser.Text = uname;
+                    _lblInfo.Text = Loc.T("✅ User '" + uname + "' (" + role + ") created! Now enter their phone MAC and click 'Authorize Device'.",
+                        "✅ تم إنشاء المستخدم '" + uname + "' بصلاحية (" + role + ")! أدخل الآن عنوان MAC لهاتفه واضغط «تصريح الجهاز».");
+                    dlg.Close();
+                }
+                catch (Exception ex)
+                {
+                    Loc.ShowMsg("Failed to create user: " + ex.Message,
+                        "تعذر إنشاء المستخدم: " + ex.Message,
+                        "Error", "خطأ", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                }
+            };
+
+            var btnCancel = new ModernButton
+            {
+                Text = Loc.T("Cancel", "إلغاء"),
+                BaseColor = Theme.Surface,
+                HoverColor = Theme.SurfaceHover,
+                BorderColor = Theme.Border,
+                ForeColor = Theme.Ink
+            };
+            btnCancel.SetBounds(227, 316, 195, 38);
+            btnCancel.Click += delegate { dlg.Close(); };
+
+            dlg.Controls.AddRange(new Control[] { btnCreate, btnCancel });
+            dlg.ShowDialog(_shell);
+        }
+
         void ShowEditDeviceDialog(AuthorizedDeviceItem dev)
         {
             var dlg = new Form
@@ -2187,7 +2291,7 @@ namespace AutoPark
             cmbUsr.SetBounds(22, 92, 400, 32);
             cmbUsr.Items.Add("");
             foreach (var u in _shell.Settings.Users.Values)
-                if (u.Role != "CUSTOMER") cmbUsr.Items.Add(u.Username);
+                cmbUsr.Items.Add(u.Username);
             cmbUsr.Text = dev.Username ?? "";
             dlg.Controls.Add(capUsr);
             dlg.Controls.Add(cmbUsr);

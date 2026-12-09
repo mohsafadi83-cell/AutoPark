@@ -393,15 +393,6 @@ export class DevicesService {
     const enforcePolicy = await this.getEnforceWhitelist();
     if (!enforcePolicy) return;
 
-    // Only defined company employees (not external customers) may access via the mobile app when enforcement is ON
-    if (params.userRole && params.userRole.toUpperCase() === 'CUSTOMER') {
-      throw new AppError(
-        'ONLY_EMPLOYEES_ALLOWED',
-        'Access denied: Mobile app access is restricted to registered employees only. / الدخول عبر التطبيق مقتصر على الموظفين المعرّفين في النظام فقط.',
-        HttpStatus.FORBIDDEN,
-      );
-    }
-
     const mac = normalizeMacAddress(params.rawMac) ?? normalizeMacAddress(params.rawDeviceId);
     const devId = normalizeDeviceId(params.rawDeviceId) ?? normalizeDeviceId(params.rawMac);
 
