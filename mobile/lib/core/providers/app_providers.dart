@@ -417,13 +417,21 @@ class AppController extends StateNotifier<AppState> {
   Future<void> setQuickPin(String pin) async {
     await _prefs.setQuickPin(pin);
     await _prefs.setBiometricEnabled(true);
-    state = state.copyWith(biometricEnabled: true);
+    // Ensure current session tokens are persisted so Quick Unlock works immediately on reload
+    final currentTokens = await _tokenStorage.read();
+    if (currentTokens != null) {
+      await _tokenStorage.save(currentTokens, persist: true);
+    }
+    state = state.copyWith(
+      biometricEnabled: true,
+      hasPersistedSession: await _tokenStorage.hasPersistedSession(),
+    );
   }
 
   Future<bool> loginWithQuickPin(String pin) async {
     final saved = await _prefs.getQuickPin();
     if (saved == null || saved != pin.trim()) return false;
-    return restoreSession();
+    return restoreSession(throwOnAuthError: true);
   }
 
   /// Smart Wi-Fi vs 4G/5G Auto-Connection:
@@ -542,12 +550,22 @@ class AppController extends StateNotifier<AppState> {
     return restoreSession();
   }
 
-  Future<bool> restoreSession() async {
+  Future<bool> restoreSession({bool throwOnAuthError = false}) async {
     try {
       final tokens = await _tokenStorage.read();
       if (tokens == null) return false;
       User user;
       try {
+        user = await _api.getMe();
+      } on ApiError catch (e) {
+        if (e.statusCode == 401 &&
+            (e.code == 'SESSION_EXPIRED_INACTIVITY' ||
+                e.code == 'SESSION_REPLACED')) {
+          rethrow;
+        }
+        // Access token may have expired while app was closed — refresh token first!
+        final refreshed = await _api.refreshTokensSingleFlight();
+        if (refreshed == null) rethrow;
         user = await _api.getMe();
       } catch (_) {
         // Access token may have expired while app was closed — refresh token first!
@@ -564,27 +582,40 @@ class AppController extends StateNotifier<AppState> {
       await _connectRealtime();
       await refreshAllData();
       return true;
-    } catch (_) {
-      final cachedUser = await _prefs.getCachedUser();
-      final cachedDash = await _prefs.getCachedDashboard();
-      final cachedSpaces = await _prefs.getCachedSpaces();
-      final cachedVehicles = await _prefs.getCachedVehicles();
-      if (cachedUser != null) {
-        state = state.copyWith(
-          user: cachedUser,
-          backendReachable: false,
-          dashboard: cachedDash,
-          systemStatus: cachedDash?.system ?? SystemStatus.offlineFallback(),
-          spaces: cachedSpaces,
-          vehicles: cachedVehicles,
-        );
-        // Immediately reconnect & sync in background so buttons never stay stuck disabled
-        unawaited(_connectRealtime());
-        unawaited(refreshAllData());
-        return true;
+    } on ApiError catch (e) {
+      if (e.statusCode == 401 || e.statusCode == 409) {
+        await _tokenStorage.clear();
+        state = state.copyWith(hasPersistedSession: false);
+        if (throwOnAuthError) rethrow;
+        return false;
       }
-      return false;
+      if (throwOnAuthError) rethrow;
+      return _restoreOfflineCache();
+    } catch (_) {
+      return _restoreOfflineCache();
     }
+  }
+
+  Future<bool> _restoreOfflineCache() async {
+    final cachedUser = await _prefs.getCachedUser();
+    final cachedDash = await _prefs.getCachedDashboard();
+    final cachedSpaces = await _prefs.getCachedSpaces();
+    final cachedVehicles = await _prefs.getCachedVehicles();
+    if (cachedUser != null) {
+      state = state.copyWith(
+        user: cachedUser,
+        backendReachable: false,
+        dashboard: cachedDash,
+        systemStatus: cachedDash?.system ?? SystemStatus.offlineFallback(),
+        spaces: cachedSpaces,
+        vehicles: cachedVehicles,
+      );
+      // Immediately reconnect & sync in background so buttons never stay stuck disabled
+      unawaited(_connectRealtime());
+      unawaited(refreshAllData());
+      return true;
+    }
+    return false;
   }
 
   Future<void> _connectRealtime() async {

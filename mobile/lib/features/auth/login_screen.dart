@@ -147,21 +147,22 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   Future<void> _unlockBiometric() async {
     final l10n = AppLocalizations.of(context);
     final isAr = Localizations.localeOf(context).languageCode == 'ar';
-    if (identical(0, 0.0)) {
+    if (kIsWeb) {
       // Web / iPhone Safari Quick PIN Unlock
       final pinCtrl = TextEditingController();
       final entered = await showDialog<String>(
         context: context,
         builder: (ctx) => AlertDialog(
-          title: Text(isAr ? 'الفتح بالرقم السري (PIN)' : 'Quick PIN Unlock'),
+          title: Text(isAr ? 'الفتح السريع (الرقم السري)' : 'Quick PIN Unlock'),
           content: TextField(
             controller: pinCtrl,
             keyboardType: TextInputType.number,
             obscureText: true,
             maxLength: 6,
             autofocus: true,
+            onSubmitted: (val) => Navigator.of(ctx).pop(val.trim()),
             decoration: InputDecoration(
-              labelText: isAr ? 'أدخل الرقم السري' : 'Enter your PIN',
+              labelText: isAr ? 'أدخل الرقم السري (PIN)' : 'Enter your PIN',
             ),
           ),
           actions: [
@@ -188,6 +189,16 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         if (!ok && mounted) {
           setState(() => _errorBanner =
               isAr ? 'الرقم السري غير صحيح.' : 'Invalid PIN code.');
+        }
+      } on ApiError catch (e) {
+        if (mounted) {
+          setState(() => _errorBanner = e.localizedMessage(l10n));
+        }
+      } catch (_) {
+        if (mounted) {
+          setState(() => _errorBanner = isAr
+              ? 'انتهت الجلسة المحفوظة. يرجى تسجيل الدخول باسم المستخدم وكلمة المرور.'
+              : 'Saved session expired. Please sign in with username and password.');
         }
       } finally {
         if (mounted) setState(() => _submitting = false);
@@ -556,14 +567,20 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                               : const Icon(Icons.login_rounded),
                           label: Text(l10n.signIn),
                         ),
-                        if (!kIsWeb &&
-                            appState.hasPersistedSession &&
+                        if (appState.hasPersistedSession &&
                             appState.biometricEnabled) ...[
                           const SizedBox(height: 10),
                           OutlinedButton.icon(
+                            key: const Key('quick_unlock_button'),
                             onPressed: _submitting ? null : _unlockBiometric,
                             icon: const Icon(Icons.fingerprint_rounded),
-                            label: Text(l10n.biometricSignIn),
+                            label: Text(
+                              kIsWeb
+                                  ? (isArabic
+                                      ? 'الفتح السريع (الرقم السري / البصمة)'
+                                      : 'Quick Unlock (PIN / Face ID)')
+                                  : l10n.biometricSignIn,
+                            ),
                           ),
                         ],
                         const SizedBox(height: 18),
