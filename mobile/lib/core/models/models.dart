@@ -74,6 +74,11 @@ class User {
 
   bool get canViewAllHistory => hasPermission(Permission.historyViewAll);
 
+  bool get isRegularEmployee =>
+      role == 'EMPLOYEE' || role == 'PARKING_ATTENDANT' || role == 'CUSTOMER';
+
+  bool get isAdmin => role == 'SUPER_ADMIN' || role == 'SYSTEM_ADMIN';
+
   bool get canViewAudit => hasPermission(Permission.auditView);
 
   factory User.fromJson(Map<String, dynamic> json) => User(

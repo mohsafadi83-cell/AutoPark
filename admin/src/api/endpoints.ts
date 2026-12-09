@@ -74,7 +74,7 @@ async function dispatchExeAutoHandshake(spaceNumber: string | undefined, isPark:
 
   const safeWrite = async (address: string, value: boolean | number) => {
     try {
-      await post('/industrial/plc/write', { address, value, pulseMs: 0 });
+      await post('/industrial/s7/write', { address, value, pulseMs: 0 });
     } catch {
       // Ignore if user role lacks raw PLC write permission; backend handles it.
     }

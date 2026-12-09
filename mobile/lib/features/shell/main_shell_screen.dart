@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -28,6 +30,82 @@ class _MainShellScreenState extends ConsumerState<MainShellScreen> {
   int _currentIndex = 0;
   int _operationsSubTab = 0;
   bool _estopBusy = false;
+  Timer? _lockPollTimer;
+  Timer? _lockTickTimer;
+  int? _lockRemainingSec;
+  String? _lockHolderName;
+  String? _lockHolderUserId;
+
+  @override
+  void initState() {
+    super.initState();
+    _pollSessionLock();
+    _lockPollTimer = Timer.periodic(
+      const Duration(seconds: 15),
+      (_) => _pollSessionLock(),
+    );
+    _lockTickTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (!mounted) return;
+      if (_lockRemainingSec != null && _lockRemainingSec! > 0) {
+        setState(() => _lockRemainingSec = _lockRemainingSec! - 1);
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _lockPollTimer?.cancel();
+    _lockTickTimer?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _pollSessionLock() async {
+    if (!mounted) return;
+    final appState = ref.read(appControllerProvider);
+    if (!appState.isAuthenticated || !appState.networkOnline) return;
+    try {
+      final data =
+          await ref.read(appControllerProvider.notifier).getSessionLock();
+      if (!mounted) return;
+      final holder = data['holder'];
+      if (holder is Map) {
+        setState(() {
+          _lockHolderName =
+              (holder['fullName'] ?? holder['username'] ?? '').toString();
+          _lockHolderUserId = holder['userId']?.toString();
+          final rem = holder['remainingSeconds'];
+          _lockRemainingSec = rem is num ? rem.toInt() : null;
+        });
+      } else {
+        setState(() {
+          _lockHolderName = null;
+          _lockHolderUserId = null;
+          _lockRemainingSec = null;
+        });
+      }
+    } on ApiError catch (e) {
+      if (!mounted) return;
+      if (e.statusCode == 401 &&
+          (e.code == 'SESSION_EXPIRED_INACTIVITY' ||
+              e.code == 'SESSION_REPLACED')) {
+        final messenger = ScaffoldMessenger.of(context);
+        await ref.read(appControllerProvider.notifier).logout();
+        messenger.showSnackBar(
+          SnackBar(
+            backgroundColor: AppColors.statusError,
+            duration: const Duration(seconds: 6),
+            content: Text(e.message),
+          ),
+        );
+      }
+    } catch (_) {}
+  }
+
+  String _formatCountdown(int sec) {
+    final m = (sec ~/ 60).toString().padLeft(2, '0');
+    final s = (sec % 60).toString().padLeft(2, '0');
+    return '$m:$s';
+  }
 
   void _navigateToTab(int index, {int? subTab}) {
     setState(() {
@@ -165,25 +243,31 @@ class _MainShellScreenState extends ConsumerState<MainShellScreen> {
     final appState = ref.watch(appControllerProvider);
     final canViewAlarms = appState.user?.canViewAlarms ?? false;
     final canManualControl = appState.user?.canManualControl ?? false;
+    final isRegularEmployee = appState.user?.isRegularEmployee ?? false;
+    final isAdmin = appState.user?.isAdmin ?? false;
     final sys = appState.systemStatus ?? appState.dashboard?.system;
     final isEStopActive = sys?.emergencyStop ?? false;
     final isAr = appState.locale.languageCode == 'ar';
     final connPhase = appState.connectionPhase;
 
-    final pages = <Widget>[
-      DashboardScreen(
-        onNavigateTab: _navigateToTab,
-        onOpenMonitoring: _openMonitoring,
-        onOpenNotifications: _openNotifications,
-      ),
-      const ParkingMapScreen(),
-      if (canManualControl)
-        const ManualPlcControlScreen()
-      else
-        ParkingOperationsScreen(initialSubTab: _operationsSubTab),
-      if (canViewAlarms) const AlarmsScreen(),
-      const ProfileAndMoreScreen(),
-    ];
+    final pages = isRegularEmployee
+        ? <Widget>[
+            const ParkingMapScreen(compactEmployeeMode: true),
+          ]
+        : <Widget>[
+            DashboardScreen(
+              onNavigateTab: _navigateToTab,
+              onOpenMonitoring: _openMonitoring,
+              onOpenNotifications: _openNotifications,
+            ),
+            const ParkingMapScreen(),
+            if (canManualControl)
+              const ManualPlcControlScreen()
+            else
+              ParkingOperationsScreen(initialSubTab: _operationsSubTab),
+            if (canViewAlarms) const AlarmsScreen(),
+            const ProfileAndMoreScreen(),
+          ];
 
     final safeIndex = _currentIndex.clamp(0, pages.length - 1);
 
@@ -270,21 +354,22 @@ class _MainShellScreenState extends ConsumerState<MainShellScreen> {
               ),
             ),
           ),
-          if (appState.user?.canMonitorSystem ?? false)
+          if (!isRegularEmployee && (appState.user?.canMonitorSystem ?? false))
             IconButton(
               tooltip: l10n.monitoringScreenTitle,
               onPressed: _openMonitoring,
               icon: const Icon(Icons.sensors_rounded),
             ),
-          IconButton(
-            tooltip: l10n.notificationsTitle,
-            onPressed: _openNotifications,
-            icon: Badge(
-              isLabelVisible: appState.unreadNotificationsCount > 0,
-              label: Text('${appState.unreadNotificationsCount}'),
-              child: const Icon(Icons.notifications_outlined),
+          if (!isRegularEmployee)
+            IconButton(
+              tooltip: l10n.notificationsTitle,
+              onPressed: _openNotifications,
+              icon: Badge(
+                isLabelVisible: appState.unreadNotificationsCount > 0,
+                label: Text('${appState.unreadNotificationsCount}'),
+                child: const Icon(Icons.notifications_outlined),
+              ),
             ),
-          ),
           TextButton(
             onPressed: () {
               ref
@@ -296,6 +381,41 @@ class _MainShellScreenState extends ConsumerState<MainShellScreen> {
               style: const TextStyle(fontWeight: FontWeight.w800),
             ),
           ),
+          if (isRegularEmployee)
+            IconButton(
+              tooltip: isAr ? 'تسجيل الخروج' : 'Sign Out',
+              onPressed: () async {
+                final ok = await showDialog<bool>(
+                  context: context,
+                  builder: (ctx) => AlertDialog(
+                    title: Text(isAr ? 'تسجيل الخروج' : 'Sign Out'),
+                    content: Text(
+                      isAr
+                          ? 'هل تريد تسجيل الخروج وإتاحة النظام للموظفين الآخرين؟'
+                          : 'Sign out and release the system for other employees?',
+                    ),
+                    actions: [
+                      TextButton(
+                        onPressed: () => Navigator.of(ctx).pop(false),
+                        child: Text(isAr ? 'إلغاء' : 'Cancel'),
+                      ),
+                      ElevatedButton(
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: AppColors.statusError,
+                          foregroundColor: Colors.white,
+                        ),
+                        onPressed: () => Navigator.of(ctx).pop(true),
+                        child: Text(isAr ? 'خروج' : 'Sign Out'),
+                      ),
+                    ],
+                  ),
+                );
+                if (ok == true) {
+                  await ref.read(appControllerProvider.notifier).logout();
+                }
+              },
+              icon: const Icon(Icons.logout_rounded, size: 20),
+            ),
         ],
       ),
       body: Column(
@@ -346,6 +466,94 @@ class _MainShellScreenState extends ConsumerState<MainShellScreen> {
               ),
             ),
           _buildConnectionStatusBar(appState, connPhase, isAr),
+          // Session Lock Banner: countdown + Extend for active holder, or Force-Release for Admins
+          if (!isAdmin &&
+              _lockRemainingSec != null &&
+              _lockHolderUserId == appState.user?.id)
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+              color: _lockRemainingSec! <= 120
+                  ? const Color(0xFF92400E)
+                  : const Color(0xFF0F2942),
+              child: Row(
+                children: [
+                  const Icon(Icons.timer_outlined, size: 15, color: Colors.amberAccent),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      isAr
+                          ? 'المستخدم: ${appState.user?.fullName ?? ''} • متبقي ${_formatCountdown(_lockRemainingSec!)}'
+                          : '${appState.user?.fullName ?? ''} • Session ${_formatCountdown(_lockRemainingSec!)}',
+                      style: const TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w700,
+                        color: Colors.white,
+                      ),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  if (_lockRemainingSec! <= 180)
+                    TextButton(
+                      style: TextButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 0),
+                        minimumSize: const Size(0, 24),
+                      ),
+                      onPressed: () async {
+                        await ref.read(appControllerProvider.notifier).touchSessionLock();
+                        await _pollSessionLock();
+                      },
+                      child: Text(
+                        isAr ? 'تمديد 15د' : 'Extend',
+                        style: const TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w900,
+                          color: Colors.amberAccent,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            )
+          else if (isAdmin && _lockHolderName != null)
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+              color: const Color(0xFF1E293B),
+              child: Row(
+                children: [
+                  const Icon(Icons.lock_clock_rounded, size: 15, color: Colors.amberAccent),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      isAr
+                          ? 'جلسة نشطة: $_lockHolderName (${_formatCountdown(_lockRemainingSec ?? 0)})'
+                          : 'Active user: $_lockHolderName (${_formatCountdown(_lockRemainingSec ?? 0)})',
+                      style: const TextStyle(fontSize: 11.5, color: Colors.white),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  TextButton(
+                    style: TextButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 0),
+                      minimumSize: const Size(0, 24),
+                    ),
+                    onPressed: () async {
+                      await ref.read(appControllerProvider.notifier).forceReleaseSessionLock();
+                      await _pollSessionLock();
+                    },
+                    child: Text(
+                      isAr ? 'إنهاء الجلسة' : 'Release',
+                      style: const TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w800,
+                        color: Colors.redAccent,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
           SafetyConnectivityBanner(
             networkOnline: appState.networkOnline,
             backendReachable: appState.backendReachable,
@@ -355,7 +563,9 @@ class _MainShellScreenState extends ConsumerState<MainShellScreen> {
           Expanded(child: pages[safeIndex]),
         ],
       ),
-      bottomNavigationBar: NavigationBar(
+      bottomNavigationBar: isRegularEmployee
+          ? null
+          : NavigationBar(
         selectedIndex: safeIndex,
         onDestinationSelected: (idx) => setState(() => _currentIndex = idx),
         destinations: [

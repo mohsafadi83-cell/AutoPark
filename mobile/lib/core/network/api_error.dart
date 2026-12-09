@@ -44,6 +44,10 @@ class ApiError implements Exception {
   String localizedMessage(AppLocalizations l10n) {
     final isAr = l10n.localeName.startsWith('ar');
     switch (code) {
+      case 'SESSION_LOCKED_BY_OTHER_USER':
+      case 'SESSION_EXPIRED_INACTIVITY':
+      case 'SESSION_REPLACED':
+        return message;
       case 'DEVICE_NOT_AUTHORIZED':
         return isAr
             ? 'عنوان MAC الخاص بجهازك غير متوافق مع قاعدة البيانات أو غير مسجّل للموظفين المصرّح لهم. يرجى التواصل مع مدير النظام لتسجيل جهازك.'

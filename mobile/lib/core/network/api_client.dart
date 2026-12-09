@@ -621,6 +621,21 @@ class ApiClient {
         return r.data ?? const {'ok': true};
       });
 
+  Future<Map<String, dynamic>> getSessionLock() => _guard(() async {
+        final r = await _dio.get<Map<String, dynamic>>('/auth/session-lock');
+        return r.data ?? const {};
+      });
+
+  Future<Map<String, dynamic>> touchSessionLock() => _guard(() async {
+        final r = await _dio.post<Map<String, dynamic>>('/auth/session-lock/touch');
+        return r.data ?? const {};
+      });
+
+  Future<Map<String, dynamic>> forceReleaseSessionLock() => _guard(() async {
+        final r = await _dio.post<Map<String, dynamic>>('/auth/session-lock/release');
+        return r.data ?? const {};
+      });
+
   /// Direct S7 PLC tag write (used for M0.3 manual action, M0.4 accept_action_manual, and slot resets).
   Future<Map<String, dynamic>> writeLivePlcTag(
     String address,

@@ -148,6 +148,17 @@ export const AppShell: React.FC = () => {
   const location = useLocation();
   const queryClient = useQueryClient();
 
+  const isRegularEmployeeRole =
+    user?.role === 'EMPLOYEE' ||
+    user?.role === 'PARKING_ATTENDANT' ||
+    user?.role === 'CUSTOMER';
+
+  React.useEffect(() => {
+    if (isRegularEmployeeRole && !location.pathname.startsWith('/parking')) {
+      navigate('/parking', { replace: true });
+    }
+  }, [isRegularEmployeeRole, location.pathname, navigate]);
+
   const statusQuery = useQuery({
     queryKey: ['systemStatus'],
     queryFn: () => systemApi.status(),
@@ -215,7 +226,14 @@ export const AppShell: React.FC = () => {
       <Divider />
       <Box sx={{ flexGrow: 1, overflowY: 'auto' }}>
         {sections.map((sec) => {
-          const items = NAV_ITEMS.filter((i) => i.section === sec.key && canAny(i.permissions));
+          const isRegularEmployee =
+            user?.role === 'EMPLOYEE' ||
+            user?.role === 'PARKING_ATTENDANT' ||
+            user?.role === 'CUSTOMER';
+          const items = NAV_ITEMS.filter((i) => {
+            if (isRegularEmployee && i.path !== '/parking') return false;
+            return i.section === sec.key && canAny(i.permissions);
+          });
           if (items.length === 0) return null;
           return (
             <List

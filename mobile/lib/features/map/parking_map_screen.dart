@@ -16,7 +16,12 @@ import '../../l10n/generated/app_localizations.dart';
 /// 3. Interactive 12-Bay Parking Map (L11–L43; tap ONLY selects bay — never triggers motion)
 /// 4. Inline Selected Bay Action Panel (CALL LIFT / RETRIEVE VEHICLE + independent RETURN LIFT TO HOME)
 class ParkingMapScreen extends ConsumerStatefulWidget {
-  const ParkingMapScreen({super.key});
+  const ParkingMapScreen({
+    super.key,
+    this.compactEmployeeMode = false,
+  });
+
+  final bool compactEmployeeMode;
 
   @override
   ConsumerState<ParkingMapScreen> createState() => _ParkingMapScreenState();
@@ -487,7 +492,12 @@ class _ParkingMapScreenState extends ConsumerState<ParkingMapScreen> {
       onRefresh: () =>
           ref.read(appControllerProvider.notifier).refreshAllData(),
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(12, 10, 12, 24),
+        padding: EdgeInsets.fromLTRB(
+          widget.compactEmployeeMode ? 8 : 12,
+          widget.compactEmployeeMode ? 6 : 10,
+          widget.compactEmployeeMode ? 8 : 12,
+          widget.compactEmployeeMode ? 10 : 24,
+        ),
         children: [
           // 1. Live System & Capacity KPI Strip
           Row(
@@ -524,52 +534,60 @@ class _ParkingMapScreenState extends ConsumerState<ParkingMapScreen> {
               ),
             ],
           ),
-          const SizedBox(height: 10),
+          SizedBox(height: widget.compactEmployeeMode ? 6 : 10),
 
           // 2. Live Lift Status Card
           Card(
             margin: EdgeInsets.zero,
             shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(14),
+              borderRadius: BorderRadius.circular(12),
               side: BorderSide(color: liftColor.withOpacity(0.6), width: 1.4),
             ),
             child: Padding(
-              padding: const EdgeInsets.all(14),
+              padding: EdgeInsets.all(widget.compactEmployeeMode ? 8 : 14),
               child: Row(
                 children: [
                   Container(
-                    padding: const EdgeInsets.all(10),
+                    padding: EdgeInsets.all(widget.compactEmployeeMode ? 6 : 10),
                     decoration: BoxDecoration(
                       color: liftColor.withOpacity(0.16),
-                      borderRadius: BorderRadius.circular(12),
+                      borderRadius: BorderRadius.circular(10),
                     ),
-                    child: Icon(liftIcon, color: liftColor, size: 26),
+                    child: Icon(
+                      liftIcon,
+                      color: liftColor,
+                      size: widget.compactEmployeeMode ? 20 : 26,
+                    ),
                   ),
-                  const SizedBox(width: 12),
+                  SizedBox(width: widget.compactEmployeeMode ? 8 : 12),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          isAr ? 'حالة المصعد' : 'Lift Status',
-                          style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                                fontWeight: FontWeight.w700,
-                                letterSpacing: 0.4,
-                              ),
-                        ),
-                        const SizedBox(height: 2),
+                        if (!widget.compactEmployeeMode) ...[
+                          Text(
+                            isAr ? 'حالة المصعد' : 'Lift Status',
+                            style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                                  fontWeight: FontWeight.w700,
+                                  letterSpacing: 0.4,
+                                ),
+                          ),
+                          const SizedBox(height: 2),
+                        ],
                         Text(
                           liftTitle,
                           style: TextStyle(
                             fontWeight: FontWeight.w800,
-                            fontSize: 14,
+                            fontSize: widget.compactEmployeeMode ? 12.5 : 14,
                             color: liftColor,
                           ),
                         ),
                         const SizedBox(height: 2),
                         Text(
                           liftSubtitle,
-                          style: Theme.of(context).textTheme.bodySmall,
+                          style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                                fontSize: widget.compactEmployeeMode ? 11 : null,
+                              ),
                         ),
                       ],
                     ),
@@ -578,9 +596,10 @@ class _ParkingMapScreenState extends ConsumerState<ParkingMapScreen> {
               ),
             ),
           ),
-          const SizedBox(height: 12),
+          SizedBox(height: widget.compactEmployeeMode ? 6 : 12),
 
-          // Filters & 4-Color Legend
+          // Filters (hidden in compact single-screen Employee mode so everything fits without scrolling)
+          if (!widget.compactEmployeeMode) ...[
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             child: Row(
@@ -650,6 +669,7 @@ class _ParkingMapScreenState extends ConsumerState<ParkingMapScreen> {
             ],
           ),
           const SizedBox(height: 8),
+          ],
           Wrap(
             spacing: 6,
             runSpacing: 4,
@@ -885,8 +905,7 @@ class _ParkingMapScreenState extends ConsumerState<ParkingMapScreen> {
                               ? () async {
                                   final n = ref.read(appControllerProvider.notifier);
                                   try {
-                                    await n.writeLivePlcTag('M10.0', false);
-                                    await n.writeLivePlcTag('DB1,X0.3', false);
+                                    await n.pauseLift();
                                     if (context.mounted) {
                                       ScaffoldMessenger.of(context).showSnackBar(
                                         SnackBar(
@@ -895,6 +914,15 @@ class _ParkingMapScreenState extends ConsumerState<ParkingMapScreen> {
                                                 ? '⏸ تم إيقاف المصعد مؤقتاً (Auto_DB = OFF)'
                                                 : '⏸ Lift paused (Auto_DB = OFF)',
                                           ),
+                                        ),
+                                      );
+                                    }
+                                  } on ApiError catch (e) {
+                                    if (context.mounted) {
+                                      ScaffoldMessenger.of(context).showSnackBar(
+                                        SnackBar(
+                                          backgroundColor: AppColors.statusError,
+                                          content: Text(e.localizedMessage(l10n)),
                                         ),
                                       );
                                     }
@@ -923,9 +951,7 @@ class _ParkingMapScreenState extends ConsumerState<ParkingMapScreen> {
                               ? () async {
                                   final n = ref.read(appControllerProvider.notifier);
                                   try {
-                                    await n.writeLivePlcTag('M3.1', false);
-                                    await n.writeLivePlcTag('DB1,X0.3', true);
-                                    await n.writeLivePlcTag('M10.0', true);
+                                    await n.resumeLift();
                                     if (context.mounted) {
                                       ScaffoldMessenger.of(context).showSnackBar(
                                         SnackBar(
@@ -935,6 +961,15 @@ class _ParkingMapScreenState extends ConsumerState<ParkingMapScreen> {
                                                 ? '▶ تم استئناف حركة المصعد (Auto_DB = ON)'
                                                 : '▶ Lift resumed (Auto_DB = ON)',
                                           ),
+                                        ),
+                                      );
+                                    }
+                                  } on ApiError catch (e) {
+                                    if (context.mounted) {
+                                      ScaffoldMessenger.of(context).showSnackBar(
+                                        SnackBar(
+                                          backgroundColor: AppColors.statusError,
+                                          content: Text(e.localizedMessage(l10n)),
                                         ),
                                       );
                                     }

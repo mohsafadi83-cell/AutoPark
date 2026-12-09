@@ -120,12 +120,34 @@ export class IndustrialIntegrationService implements OnModuleInit, OnModuleDestr
       if (action === 'ESTOP_ON') await this.controller.applyScenario('EMERGENCY_STOP');
       else if (action === 'ESTOP_OFF' || action === 'COMPLETE_SEQ' || action === 'RETURN_PARK') {
         await this.controller.applyScenario('CLEAR_EMERGENCY');
-      } else if (action === 'SAFE_RESET') {
+      } else if (action === 'SAFE_RESET' || action === 'RESET_ALL_BAYS') {
         await this.controller.applyScenario('CLEAR_ALARMS');
       }
       result = { ok: true, action, message: `Mock adapter executed ${action}` };
     } else {
       result = { ok: false, action, message: 'Active adapter does not support emergency recovery' };
+    }
+
+    if (action === 'RESET_ALL_BAYS' && result.ok) {
+      try {
+        await this.cmdRepo.manager
+          .createQueryBuilder()
+          .update(ParkingSpaceEntity)
+          .set({
+            status: SpaceStatus.AVAILABLE,
+            vehicleId: null,
+            parkedByUserId: null,
+            parkedByUsername: null,
+            isOtherVehicle: false,
+            statusReason: null,
+          })
+          .execute();
+        this.cache.invalidatePrefix('parking:');
+        this.cache.invalidatePrefix('vehicles:');
+        this.realtime.emitToAll('parking.space.updated', { syncedFromPlc: true, resetAll: true });
+      } catch (err) {
+        this.logger.warn(`Failed to sync RESET_ALL_BAYS to DB: ${(err as Error).message}`);
+      }
     }
 
     await this.audit.log({

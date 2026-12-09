@@ -82,37 +82,46 @@ namespace AutoPark
 
             bool isRestrictedEmployee = shell.CurrentUser.Role == "EMPLOYEE"
                 || shell.CurrentUser.Role == "PARKING_ATTENDANT"
+                || shell.CurrentUser.Role == "CUSTOMER"
                 || string.Equals(shell.CurrentUser.Username, "attendant", StringComparison.OrdinalIgnoreCase);
 
             var btnSystemCheck = MakeActionBtn(Loc.T("System Check", "فحص النظام"), Icons.Check, Theme.PrimarySoft, Theme.BlueSoft, 122, true);
+            btnSystemCheck.Visible = !isRestrictedEmployee;
             btnSystemCheck.Click += delegate { shell.Navigate(new SystemCheckPage(shell), Loc.T("Full System Check — All Sensors & Machine Features", "الفحص الشامل للنظام — جميع الحساسات وميزات البرنامج والماكنة")); };
 
             var btnClassicSim = MakeActionBtn(Loc.T("Classic Control", "كلاسيك كنترول"), Icons.Settings, Theme.AmberSoft, Theme.SurfaceHover, 132, true);
             btnClassicSim.ForeColor = Theme.Amber;
+            btnClassicSim.Visible = !isRestrictedEmployee;
             btnClassicSim.Click += delegate { shell.Navigate(new ClassicControlSimulatorPage(shell), Loc.T("Classic Control Simulator — DOL / Fwd-Rev / Star-Delta / AutoPark", "محاكي الكلاسيك كنترول — DOL / عكس دوران / ستار دلتا / لوحة الماكنة")); };
 
             var btnVnc = MakeActionBtn(Loc.T("Direct HMI", "شاشة الماكنة"), Icons.Plug, Theme.BlueSoft, Theme.SurfaceHover, 114, true);
             btnVnc.ForeColor = Theme.Blue;
+            btnVnc.Visible = !isRestrictedEmployee;
             btnVnc.Click += delegate { shell.Navigate(new VncViewerPage(shell), Loc.T("Standalone Direct HMI Console (No VNC Required)", "شاشة الماكنة المباشرة — تشغيل مستقل بدون VNC")); };
 
             var btnManual = MakeActionBtn(Loc.T("Manual & Sensors", "اليدوي والحساسات"), Icons.Lock, Theme.Surface, Theme.SurfaceHover, 142, true);
             btnManual.Enabled = shell.CurrentUser.CanMaintenance && !isRestrictedEmployee;
+            btnManual.Visible = !isRestrictedEmployee;
             btnManual.Click += delegate { shell.Navigate(new ManualMaintenancePage(shell), Loc.T("Manual Controls & Live Sensors", "التحكم اليدوي والحساسات الحية")); };
 
             var btnAlarms = MakeActionBtn(Loc.T("Alarms", "التنبيهات"), Icons.Warning, Theme.Surface, Theme.SurfaceHover, 94, true);
             btnAlarms.Enabled = !isRestrictedEmployee;
+            btnAlarms.Visible = !isRestrictedEmployee;
             btnAlarms.Click += delegate { shell.Navigate(new AlarmsPage(shell), Loc.T("Industrial Alarms & Faults", "التنبيهات والأعطال الصناعية")); };
 
             var btnHistory = MakeActionBtn(Loc.T("History", "سجل الأوامر"), Icons.History, Theme.Surface, Theme.SurfaceHover, 96, true);
             btnHistory.Enabled = !isRestrictedEmployee;
+            btnHistory.Visible = !isRestrictedEmployee;
             btnHistory.Click += delegate { shell.Navigate(new CommandsHistoryPage(shell), Loc.T("Industrial Commands & Audit Log", "سجل الأوامر الصناعية والتدقيق")); };
 
             var btnDevices = MakeActionBtn(Loc.T("MAC Devices", "أجهزة MAC"), Icons.User, Theme.Surface, Theme.SurfaceHover, 110, true);
             btnDevices.Enabled = shell.CurrentUser.IsAdmin;
+            btnDevices.Visible = !isRestrictedEmployee;
             btnDevices.Click += delegate { shell.Navigate(new DevicesManagementPage(shell), Loc.T("Employee Mobile Devices & MAC Address Access Control", "إدارة هواتف الموظفين وعناوين MAC Address وإلغاء الصلاحية")); };
 
             var btnSettings = MakeActionBtn(Loc.T("PLC Settings", "إعدادات PLC"), Icons.Settings, Theme.Surface, Theme.SurfaceHover, 110, true);
             btnSettings.Enabled = shell.CurrentUser.IsAdmin;
+            btnSettings.Visible = !isRestrictedEmployee;
             btnSettings.Click += delegate { shell.Navigate(new PlcSettingsPage(shell), Loc.T("Industrial PLC Integration Settings (settings.ini)", "إعدادات الربط الصناعي للمتحكم وعناوين الـ PLC (settings.ini)")); };
 
             Action<ModernButton, int> addNav = delegate (ModernButton b, int wBtn)

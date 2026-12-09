@@ -23,7 +23,16 @@ export class SimulationScenarioDto {
 }
 
 export class EmergencyRecoveryDto {
-  @IsIn(['COMPLETE_SEQ', 'RETURN_PARK', 'SAFE_RESET', 'ESTOP_ON', 'ESTOP_OFF'])
+  @IsIn([
+    'COMPLETE_SEQ',
+    'RETURN_PARK',
+    'SAFE_RESET',
+    'ESTOP_ON',
+    'ESTOP_OFF',
+    'PAUSE_LIFT',
+    'RESUME_LIFT',
+    'RESET_ALL_BAYS',
+  ])
   action: EmergencyRecoveryAction;
 }
 
@@ -91,9 +100,15 @@ export class IndustrialControllerHttp {
   ) {
     const action = body?.action;
     if (!action) throw new BadRequestException('action is required');
+    const employeeAllowedActions = new Set([
+      'RETURN_PARK',
+      'PAUSE_LIFT',
+      'RESUME_LIFT',
+      'RESET_ALL_BAYS',
+    ]);
     if (
       action !== 'ESTOP_ON' &&
-      !(action === 'RETURN_PARK' && hasPermission(user.role, Permission.PARKING_REQUEST)) &&
+      !(employeeAllowedActions.has(action) && hasPermission(user.role, Permission.PARKING_REQUEST)) &&
       !hasPermission(user.role, Permission.ALARMS_ACKNOWLEDGE)
     ) {
       throw new ForbiddenException(

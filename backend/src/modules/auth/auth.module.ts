@@ -15,7 +15,7 @@ import { Repository } from 'typeorm';
 import { APP_CONFIG, AppConfig } from '../../config/app.config';
 import { AppCacheService } from '../../common/cache.module';
 import {
-  ANY_PERMISSIONS_KEY, AuthUser, CurrentUser, IS_PUBLIC_KEY, PERMISSIONS_KEY, Public, ReqMeta, RequestMeta,
+  ANY_PERMISSIONS_KEY, AuthUser, CurrentUser, IS_PUBLIC_KEY, PERMISSIONS_KEY, Public, ReqMeta, RequestMeta, RequirePermissions,
 } from '../../common/decorators';
 import { AlarmSeverity, EventCategory, Role, UserStatus } from '../../common/enums';
 import { AppError } from '../../common/errors';
@@ -24,6 +24,7 @@ import { iso } from '../../common/utils';
 import { RefreshTokenEntity, UserEntity } from '../../database/entities';
 import { AuditService } from '../audit/audit.module';
 import { DevicesService } from '../devices/devices.module';
+import { SessionLockService } from './session-lock.service';
 
 /* ─────────────────────────── DTOs ─────────────────────────── */
 export class LoginDto {
@@ -89,6 +90,7 @@ export class AuthService {
     private readonly audit: AuditService,
     private readonly devices: DevicesService,
     private readonly cache: AppCacheService,
+    private readonly sessionLock: SessionLockService,
   ) {}
 
   private invalidateUserCache(userId: string) {
@@ -166,6 +168,14 @@ export class AuthService {
       throw new AppError('INVALID_CREDENTIALS', 'Invalid username or password', HttpStatus.UNAUTHORIZED);
     }
 
+    // Enforce Single-Active-User 15-min inactivity lock (exempts SUPER_ADMIN & SYSTEM_ADMIN)
+    const lockResult = this.sessionLock.acquireOnLogin({
+      id: user.id,
+      username: user.username,
+      fullName: user.fullName,
+      role: user.role,
+    });
+
     user.failedLoginAttempts = 0;
     user.lockedUntil = null;
     if (user.status === UserStatus.LOCKED) user.status = UserStatus.ACTIVE;
@@ -173,7 +183,7 @@ export class AuthService {
     await this.usersRepo.save(user);
     this.invalidateUserCache(user.id);
 
-    const tokens = await this.issueTokens(user, randomUUID(), meta);
+    const tokens = await this.issueTokens(user, randomUUID(), meta, lockResult.sessionId);
     await this.audit.log({
       userId: user.id,
       username: user.username,
@@ -183,7 +193,7 @@ export class AuthService {
       ipAddress: meta.ip,
       userAgent: meta.userAgent,
     });
-    return { ...tokens, user: toUserDto(user) };
+    return { ...tokens, user: toUserDto(user), sessionLock: lockResult.status };
   }
 
   async refresh(dto: RefreshDto, meta: RequestMeta) {
@@ -221,11 +231,13 @@ export class AuthService {
       throw new AppError('ACCOUNT_DISABLED', 'User account is not active', HttpStatus.FORBIDDEN);
     }
 
-    const tokens = await this.issueTokens(user, stored.familyId, meta);
-    return { ...tokens, user: toUserDto(user) };
+    const sid = this.sessionLock.validateOnRefresh({ id: user.id, role: user.role });
+    const tokens = await this.issueTokens(user, stored.familyId, meta, sid);
+    return { ...tokens, user: toUserDto(user), sessionLock: this.sessionLock.getPublicStatus() };
   }
 
   async logout(refreshToken: string | undefined, user: AuthUser, meta: RequestMeta) {
+    this.sessionLock.releaseByUser(user.id);
     if (refreshToken) {
       const hash = this.hashToken(refreshToken);
       await this.rtRepo
@@ -336,9 +348,9 @@ export class AuthService {
     return this.getPreferences(userId);
   }
 
-  private async issueTokens(user: UserEntity, familyId: string, meta: RequestMeta) {
+  private async issueTokens(user: UserEntity, familyId: string, meta: RequestMeta, sessionId: string) {
     const accessToken = await this.jwt.signAsync(
-      { sub: user.id, username: user.username, role: user.role },
+      { sub: user.id, username: user.username, role: user.role, sid: sessionId },
       { secret: this.cfg.auth.accessSecret, expiresIn: this.cfg.auth.accessTtl },
     );
     const rawRefresh = randomBytes(48).toString('base64url');
@@ -367,6 +379,7 @@ export class JwtAndPermissionsGuard implements CanActivate {
     private readonly audit: AuditService,
     private readonly devices: DevicesService,
     private readonly cache: AppCacheService,
+    private readonly sessionLock: SessionLockService,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -383,7 +396,7 @@ export class JwtAndPermissionsGuard implements CanActivate {
       throw new UnauthorizedException('Missing or invalid Authorization header');
     }
     const token = authHeader.slice(7).trim();
-    let payload: { sub: string; username: string; role: Role };
+    let payload: { sub: string; username: string; role: Role; sid?: string };
     try {
       payload = await this.jwt.verifyAsync(token, { secret: this.cfg.auth.accessSecret });
     } catch {
@@ -403,6 +416,18 @@ export class JwtAndPermissionsGuard implements CanActivate {
     });
     if (!user || user.status !== UserStatus.ACTIVE) {
       throw new UnauthorizedException('User account is not active');
+    }
+
+    // Validate Single-Active-User 15-min inactivity lock (mutating actions refresh the 15-min timer)
+    const reqUrl = String(req.originalUrl ?? req.url ?? '');
+    const isLogoutPath = reqUrl.includes('/auth/logout');
+    if (!isLogoutPath) {
+      const isUserActivity = req.method !== 'GET';
+      this.sessionLock.validateAndTouch(
+        { id: user.id, role: user.role },
+        payload.sid,
+        isUserActivity,
+      );
     }
 
     // Real-time MAC Address & Device ID revocation check on every mobile request!
@@ -461,7 +486,10 @@ export class JwtAndPermissionsGuard implements CanActivate {
 /* ─────────────────────────── Controller ─────────────────────────── */
 @Controller('auth')
 export class AuthController {
-  constructor(private readonly auth: AuthService) {}
+  constructor(
+    private readonly auth: AuthService,
+    private readonly sessionLock: SessionLockService,
+  ) {}
 
   @Public()
   @Throttle({ default: { ttl: 60_000, limit: process.env.NODE_ENV === 'test' ? 1000 : 10 } })
@@ -524,15 +552,34 @@ export class AuthController {
   updatePrefs(@CurrentUser() user: AuthUser, @Body() dto: UpdatePreferencesDto) {
     return this.auth.updatePreferences(user.id, dto);
   }
+
+  @Get('session-lock')
+  getSessionLock() {
+    return this.sessionLock.getPublicStatus();
+  }
+
+  @Post('session-lock/touch')
+  @HttpCode(200)
+  touchSessionLock(@CurrentUser() user: AuthUser) {
+    return this.sessionLock.touchByUser(user.id, user.role);
+  }
+
+  @RequirePermissions(Permission.USERS_MANAGE)
+  @Post('session-lock/release')
+  @HttpCode(200)
+  forceReleaseSessionLock() {
+    return this.sessionLock.forceRelease();
+  }
 }
 
 @Global()
 @Module({
   providers: [
     AuthService,
+    SessionLockService,
     { provide: APP_GUARD, useClass: JwtAndPermissionsGuard },
   ],
   controllers: [AuthController],
-  exports: [AuthService],
+  exports: [AuthService, SessionLockService],
 })
 export class AuthModule {}

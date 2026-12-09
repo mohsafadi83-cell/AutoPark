@@ -59,7 +59,15 @@ export interface PlcSensorsSnapshot {
   spots: Record<string, boolean>; // L11..L43 occupancy
 }
 
-export type EmergencyRecoveryAction = 'COMPLETE_SEQ' | 'RETURN_PARK' | 'SAFE_RESET' | 'ESTOP_ON' | 'ESTOP_OFF';
+export type EmergencyRecoveryAction =
+  | 'COMPLETE_SEQ'
+  | 'RETURN_PARK'
+  | 'SAFE_RESET'
+  | 'ESTOP_ON'
+  | 'ESTOP_OFF'
+  | 'PAUSE_LIFT'
+  | 'RESUME_LIFT'
+  | 'RESET_ALL_BAYS';
 
 export interface DryRunWriteRecord {
   time: string;
@@ -904,6 +912,48 @@ export class SiemensS7Adapter implements IndustrialController {
         await this.tryWriteLogicalTag('step2_ready_tag', false);
         this.decodePlcAlarms(this.lastValues);
         return { ok: true, action, message: 'تم إرسال أمر إرجاع المصعد إلى الوضع الطبيعي (Return Lift to Home).' };
+      }
+
+      if (action === 'PAUSE_LIFT') {
+        await this.tryWriteLogicalTag('step1_start_tag', false);
+        await this.tryWriteLogicalTag('auto_mode_tag', false);
+        this.decodePlcAlarms(this.lastValues);
+        return { ok: true, action, message: 'تم إيقاف حركة المصعد مؤقتاً (Auto_DB = OFF).' };
+      }
+
+      if (action === 'RESUME_LIFT') {
+        const snap = this.getSensorsSnapshot();
+        if (snap.emergencyStop || snap.obstacleExist) {
+          throw new ControllerError(
+            'Cannot resume lift while Emergency Stop or Obstacle is active',
+            'REJECTED',
+          );
+        }
+        await this.tryWriteLogicalTag('cancel_step_tag', false);
+        await this.tryWriteLogicalTag('auto_mode_tag', true);
+        await this.tryWriteLogicalTag('step1_start_tag', true);
+        this.decodePlcAlarms(this.lastValues);
+        return { ok: true, action, message: 'تم استئناف حركة المصعد (Auto_DB = ON).' };
+      }
+
+      if (action === 'RESET_ALL_BAYS') {
+        this.softEmergencyStop = false;
+        this.softEmergencyDuringMove = false;
+        await this.tryWriteLogicalTag('emergency_status_tag', false);
+        await this.tryWriteLogicalTag('emg_db_tag', false);
+        await this.tryWriteLogicalTag('cancel_step_tag', false);
+        await this.tryWriteLogicalTag('reset_m_tag', true, 450);
+        await this.tryWriteLogicalTag('reset_command_tag', true, 450);
+        await this.tryWriteLogicalTag('obstacle_reset_tag', true, 450);
+        for (const spotKey of Object.keys(SiemensS7Adapter.SPOT_DB2_FALLBACK)) {
+          await this.tryWriteLogicalTag(spotKey, false);
+        }
+        this.decodePlcAlarms(this.lastValues);
+        return {
+          ok: true,
+          action,
+          message: 'تم تصفير جميع الحساسات والمواقف (L11–L43) على الـ PLC بنجاح.',
+        };
       }
 
       // SAFE_RESET: clear software EMG latch + pulse Reset merker %M0.5 + ParkDB.Reset (DB2,X10.0) + obstacle_reset (%M5.7)
