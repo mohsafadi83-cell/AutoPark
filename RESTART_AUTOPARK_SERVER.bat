@@ -4,7 +4,7 @@ setlocal EnableDelayedExpansion
 cd /d "%~dp0"
 
 echo ====================================================================
-echo   TECHNO Electrical.Jo - AutoPark Server Restart ^& Launch
+echo   TECHNO Electrical.Jo - AutoPark Server Restart ^& Launch (v2.4.2)
 echo ====================================================================
 echo.
 
@@ -65,6 +65,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -Command ^
   "    $h = Invoke-RestMethod -Uri 'http://localhost:3000/api/v1/health' -TimeoutSec 2;" ^
   "    if ($h.status -eq 'ok') {" ^
   "      Write-Host ('      [OK] Server READY in ' + $i + 's | Mode=' + $h.mode + ' | Adapter=' + $h.adapter + ' | PLC=' + $h.controllerConnected + ' | Uptime=' + $h.uptimeSeconds + 's') -ForegroundColor Green;" ^
+  "      try { Invoke-WebRequest -Uri 'http://localhost:3000/api/v1/auth/session-lock' -TimeoutSec 2 -UseBasicParsing | Out-Null } catch { if ($_.Exception.Response.StatusCode.value__ -eq 401) { Write-Host '      [OK] Session Lock (15-min Single-User Guard) ACTIVE!' -ForegroundColor Cyan } };" ^
   "      $ok = $true; break;" ^
   "    }" ^
   "  } catch {}" ^
