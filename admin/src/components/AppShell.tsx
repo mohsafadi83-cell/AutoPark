@@ -154,7 +154,11 @@ export const AppShell: React.FC = () => {
     user?.role === 'CUSTOMER';
 
   React.useEffect(() => {
-    if (isRegularEmployeeRole && !location.pathname.startsWith('/parking')) {
+    if (
+      isRegularEmployeeRole &&
+      !location.pathname.startsWith('/parking') &&
+      !location.pathname.startsWith('/profile')
+    ) {
       navigate('/parking', { replace: true });
     }
   }, [isRegularEmployeeRole, location.pathname, navigate]);

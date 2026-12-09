@@ -253,6 +253,7 @@ class _MainShellScreenState extends ConsumerState<MainShellScreen> {
     final pages = isRegularEmployee
         ? <Widget>[
             const ParkingMapScreen(compactEmployeeMode: true),
+            const ProfileAndMoreScreen(compactEmployeeMode: true),
           ]
         : <Widget>[
             DashboardScreen(
@@ -564,7 +565,23 @@ class _MainShellScreenState extends ConsumerState<MainShellScreen> {
         ],
       ),
       bottomNavigationBar: isRegularEmployee
-          ? null
+          ? NavigationBar(
+              selectedIndex: safeIndex,
+              onDestinationSelected: (idx) =>
+                  setState(() => _currentIndex = idx),
+              destinations: [
+                NavigationDestination(
+                  icon: const Icon(Icons.grid_view_outlined),
+                  selectedIcon: const Icon(Icons.grid_view_rounded),
+                  label: l10n.navMap,
+                ),
+                NavigationDestination(
+                  icon: const Icon(Icons.tune_rounded),
+                  selectedIcon: const Icon(Icons.tune_rounded),
+                  label: l10n.navMore,
+                ),
+              ],
+            )
           : NavigationBar(
         selectedIndex: safeIndex,
         onDestinationSelected: (idx) => setState(() => _currentIndex = idx),

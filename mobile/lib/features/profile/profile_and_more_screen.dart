@@ -14,7 +14,9 @@ import '../notifications/notifications_screen.dart';
 import '../settings/industrial_config_screen.dart';
 
 class ProfileAndMoreScreen extends ConsumerStatefulWidget {
-  const ProfileAndMoreScreen({super.key});
+  const ProfileAndMoreScreen({super.key, this.compactEmployeeMode = false});
+
+  final bool compactEmployeeMode;
 
   @override
   ConsumerState<ProfileAndMoreScreen> createState() =>
@@ -282,76 +284,78 @@ class _ProfileAndMoreScreenState extends ConsumerState<ProfileAndMoreScreen> {
               ),
             ),
           ),
-        const SizedBox(height: 12),
-        Card(
-          child: Column(
-            children: [
-              if ((user?.hasPermission(Permission.historyViewOwn) ?? false) ||
-                  (user?.canViewAllHistory ?? false)) ...[
+        if (!widget.compactEmployeeMode) ...[
+          const SizedBox(height: 12),
+          Card(
+            child: Column(
+              children: [
+                if ((user?.hasPermission(Permission.historyViewOwn) ?? false) ||
+                    (user?.canViewAllHistory ?? false)) ...[
+                  ListTile(
+                    leading: const Icon(
+                      Icons.history_rounded,
+                      color: AppColors.primaryCyan,
+                    ),
+                    title: Text(l10n.historyScreenTitle),
+                    trailing: const Icon(Icons.chevron_right_rounded),
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const HistoryScreen(),
+                      ),
+                    ),
+                  ),
+                  const Divider(height: 1),
+                ],
+                if (user?.canMonitorSystem ?? false) ...[
+                  ListTile(
+                    leading: const Icon(
+                      Icons.sensors_rounded,
+                      color: AppColors.primaryCyan,
+                    ),
+                    title: Text(l10n.monitoringScreenTitle),
+                    trailing: const Icon(Icons.chevron_right_rounded),
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const MonitoringScreen(),
+                      ),
+                    ),
+                  ),
+                  const Divider(height: 1),
+                ],
                 ListTile(
                   leading: const Icon(
-                    Icons.history_rounded,
+                    Icons.notifications_active_outlined,
                     color: AppColors.primaryCyan,
                   ),
-                  title: Text(l10n.historyScreenTitle),
+                  title: Text(l10n.notificationsTitle),
                   trailing: const Icon(Icons.chevron_right_rounded),
                   onTap: () => Navigator.of(context).push(
                     MaterialPageRoute<void>(
-                      builder: (_) => const HistoryScreen(),
+                      builder: (_) => const NotificationsScreen(),
                     ),
                   ),
                 ),
-                const Divider(height: 1),
-              ],
-              if (user?.canMonitorSystem ?? false) ...[
-                ListTile(
-                  leading: const Icon(
-                    Icons.sensors_rounded,
-                    color: AppColors.primaryCyan,
-                  ),
-                  title: Text(l10n.monitoringScreenTitle),
-                  trailing: const Icon(Icons.chevron_right_rounded),
-                  onTap: () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => const MonitoringScreen(),
+                if (user?.canManageConfig ?? false) ...[
+                  const Divider(height: 1),
+                  ListTile(
+                    leading: const Icon(
+                      Icons.settings_input_component_rounded,
+                      color: AppColors.primaryCyan,
+                    ),
+                    title: Text(l10n.industrialConfigTitle),
+                    subtitle: Text(l10n.industrialConfigSubtitle),
+                    trailing: const Icon(Icons.chevron_right_rounded),
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const IndustrialConfigScreen(),
+                      ),
                     ),
                   ),
-                ),
-                const Divider(height: 1),
+                ],
               ],
-              ListTile(
-                leading: const Icon(
-                  Icons.notifications_active_outlined,
-                  color: AppColors.primaryCyan,
-                ),
-                title: Text(l10n.notificationsTitle),
-                trailing: const Icon(Icons.chevron_right_rounded),
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => const NotificationsScreen(),
-                  ),
-                ),
-              ),
-              if (user?.canManageConfig ?? false) ...[
-                const Divider(height: 1),
-                ListTile(
-                  leading: const Icon(
-                    Icons.settings_input_component_rounded,
-                    color: AppColors.primaryCyan,
-                  ),
-                  title: Text(l10n.industrialConfigTitle),
-                  subtitle: Text(l10n.industrialConfigSubtitle),
-                  trailing: const Icon(Icons.chevron_right_rounded),
-                  onTap: () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => const IndustrialConfigScreen(),
-                    ),
-                  ),
-                ),
-              ],
-            ],
+            ),
           ),
-        ),
+        ],
         const SizedBox(height: 12),
         Card(
           child: Padding(
