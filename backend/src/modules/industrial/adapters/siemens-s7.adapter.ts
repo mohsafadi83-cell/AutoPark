@@ -377,6 +377,20 @@ export class SiemensS7Adapter implements IndustrialController {
       this.detectTagChanges(values);
       this.lastValues = values;
       this.lastHeartbeatAt = new Date();
+      // While SUPER_ADMIN software E-Stop is latched, keep the S7-1200 PLC physically
+      // halted (Auto_DB=0, Manual_DB=0, cancel_step=1, Alarm_Word=1) so no motion can start.
+      if (this.softEmergencyStop && this.writeEnabled) {
+        const needsReassert =
+          Boolean(values.auto_mode_tag) ||
+          Boolean(values.manual_mode_tag) ||
+          (Number(values.alarm_tag ?? 0) & 1) === 0;
+        if (needsReassert) {
+          void this.tryWriteLogicalTag('auto_mode_tag', false);
+          void this.tryWriteLogicalTag('manual_mode_tag', false);
+          void this.tryWriteLogicalTag('cancel_step_tag', true);
+          void this.tryWriteLogicalTag('alarm_tag', 1);
+        }
+      }
       this.decodePlcAlarms(values);
       this.emit({ type: 'STATUS', status: await this.getSystemStatus() });
     } catch (e) {
@@ -857,10 +871,12 @@ export class SiemensS7Adapter implements IndustrialController {
       async () => {
       if (action === 'ESTOP_ON') {
         this.activeManualActionKeys.clear();
-        // Immediately halt ALL PLC motion, step triggers, and modes sequentially
+        // Immediately cancel active PLC step & halt ALL motion, step triggers, and modes on S7-1200
+        await this.tryWriteLogicalTag('cancel_step_tag', true);
         const haltTags = [
           'accept_manual_tag', 'manual_action_tag',
           'step1_start_tag', 'step2_start_tag',
+          'park_command_tag', 'retrieve_command_tag',
           'auto_mode_tag', 'manual_mode_tag',
           'man_pump_tag', 'man_up_tag', 'man_down_tag',
           'man_wall_tag', 'man_cutoff_tag',
@@ -870,8 +886,14 @@ export class SiemensS7Adapter implements IndustrialController {
         for (const k of haltTags) {
           await this.tryWriteLogicalTag(k, false);
         }
+        await this.tryWriteLogicalTag('alarm_tag', 1);
         await this.tryWriteLogicalTag('emergency_status_tag', true);
         await this.tryWriteLogicalTag('emg_db_tag', true);
+        this.lastValues.auto_mode_tag = false;
+        this.lastValues.manual_mode_tag = false;
+        this.lastValues.emergency_status_tag = true;
+        this.lastValues.emg_db_tag = true;
+        this.lastValues.alarm_tag = 1;
         this.decodePlcAlarms(this.lastValues);
         return { ok: true, action, message: 'تم تفعيل إيقاف الطوارئ وإيقاف كافة أوامر الحركة والمخارج على الـ PLC فوراً.' };
       }
