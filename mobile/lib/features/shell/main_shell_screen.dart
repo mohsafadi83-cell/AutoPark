@@ -417,7 +417,7 @@ class _MainShellScreenState extends ConsumerState<MainShellScreen> {
       ),
       body: Column(
         children: [
-          if (isEStopActive)
+          if (isEStopActive && !isRegularEmployee)
             Material(
               color: const Color(0xFFB91C1C),
               child: InkWell(
@@ -551,12 +551,13 @@ class _MainShellScreenState extends ConsumerState<MainShellScreen> {
                 ],
               ),
             ),
-          SafetyConnectivityBanner(
-            networkOnline: appState.networkOnline,
-            backendReachable: appState.backendReachable,
-            systemStatus:
-                appState.systemStatus ?? appState.dashboard?.system,
-          ),
+          if (!isRegularEmployee)
+            SafetyConnectivityBanner(
+              networkOnline: appState.networkOnline,
+              backendReachable: appState.backendReachable,
+              systemStatus:
+                  appState.systemStatus ?? appState.dashboard?.system,
+            ),
           Expanded(child: pages[safeIndex]),
         ],
       ),

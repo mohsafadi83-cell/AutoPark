@@ -113,7 +113,6 @@ export class IndustrialControllerHttp {
       'RETURN_PARK',
       'PAUSE_LIFT',
       'RESUME_LIFT',
-      'RESET_ALL_BAYS',
     ]);
     if (
       !(employeeAllowedActions.has(action) && hasPermission(user.role, Permission.PARKING_REQUEST)) &&
