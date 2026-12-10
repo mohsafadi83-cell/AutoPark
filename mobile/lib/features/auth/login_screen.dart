@@ -24,7 +24,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   bool _obscurePassword = true;
   bool _rememberMe = true;
   bool _submitting = false;
-  bool _hasSavedNativeCreds = false;
+  bool _autoBioTriggered = false;
   String? _errorBanner;
   int _failedAttempts = 0;
   DateTime? _lockoutUntilUtc;
@@ -41,15 +41,27 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     try {
       final notifier = ref.read(appControllerProvider.notifier);
       final savedUser = await notifier.getSavedUsername();
-      final hasNativeCreds = await notifier.hasSavedBiometricCredentials();
       if (!mounted) return;
       setState(() {
         if (savedUser != null && savedUser.isNotEmpty) {
           _usernameCtrl.text = savedUser;
           _rememberMe = true;
         }
-        _hasSavedNativeCreds = hasNativeCreds;
       });
+      // On native Android APK / iOS IPA, automatically open the Fingerprint / Face ID
+      // sheet once on app launch when biometrics are enabled & a persisted session exists.
+      final st = ref.read(appControllerProvider);
+      if (!kIsWeb &&
+          !_autoBioTriggered &&
+          st.biometricEnabled &&
+          st.hasPersistedSession) {
+        _autoBioTriggered = true;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted && !_submitting) {
+            _unlockBiometric();
+          }
+        });
+      }
     } catch (_) {
       // Ignore storage read failures in headless test environments
     }
@@ -119,6 +131,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     final l10n = AppLocalizations.of(context);
     final isAr = Localizations.localeOf(context).languageCode == 'ar';
     if (kIsWeb) {
+      if (!ref.read(appControllerProvider).hasPersistedSession) {
+        setState(() => _errorBanner = isAr
+            ? 'لقد سجّلت الخروج — يرجى تسجيل الدخول بكلمة المرور مرة واحدة لإعادة تفعيل الفتح السريع.'
+            : 'You signed out — please sign in once with your password to re-enable Quick Unlock.');
+        return;
+      }
       // Web / iPhone Safari Quick PIN Unlock
       final pinCtrl = TextEditingController();
       final entered = await showDialog<String>(
@@ -556,20 +574,27 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                               : const Icon(Icons.login_rounded),
                           label: Text(l10n.signIn),
                         ),
-                        if (appState.biometricEnabled &&
-                            (appState.hasPersistedSession ||
-                                (!kIsWeb && _hasSavedNativeCreds))) ...[
+                        if (appState.biometricEnabled) ...[
                           const SizedBox(height: 10),
                           OutlinedButton.icon(
                             key: const Key('quick_unlock_button'),
                             onPressed: _submitting ? null : _unlockBiometric,
+                            style: OutlinedButton.styleFrom(
+                              side: const BorderSide(
+                                color: AppColors.primaryCyan,
+                                width: 1.4,
+                              ),
+                              foregroundColor: AppColors.primaryCyan,
+                            ),
                             icon: const Icon(Icons.fingerprint_rounded),
                             label: Text(
                               kIsWeb
                                   ? (isArabic
-                                      ? 'الفتح السريع (الرقم السري / البصمة)'
-                                      : 'Quick Unlock (PIN / Face ID)')
-                                  : l10n.biometricSignIn,
+                                      ? 'الفتح السريع (الرقم السري / PIN)'
+                                      : 'Quick Unlock (PIN)')
+                                  : (isArabic
+                                      ? 'الدخول بالبصمة / Face ID'
+                                      : l10n.biometricSignIn),
                             ),
                           ),
                         ],

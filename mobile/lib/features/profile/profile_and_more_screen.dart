@@ -425,11 +425,59 @@ class _ProfileAndMoreScreenState extends ConsumerState<ProfileAndMoreScreen> {
                   value: appState.biometricEnabled,
                   onChanged: (v) async {
                     final notifier = ref.read(appControllerProvider.notifier);
-                    if (!kIsWeb || !v) {
-                      await notifier.setBiometricEnabled(v);
+                    final isAr = Localizations.localeOf(context).languageCode == 'ar';
+                    if (!v) {
+                      await notifier.setBiometricEnabled(false);
                       return;
                     }
-                    final isAr = Localizations.localeOf(context).languageCode == 'ar';
+                    if (!kIsWeb) {
+                      try {
+                        final ok = await notifier.verifyBiometricsHardware(
+                          localizedReason: l10n.biometricReason,
+                        );
+                        if (!context.mounted) return;
+                        if (!ok) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              backgroundColor: AppColors.statusError,
+                              content: Text(
+                                isAr
+                                    ? 'تعذر التحقق بالبصمة / Face ID. تأكد من تفعيل البصمة في إعدادات الهاتف.'
+                                    : 'Biometric / Face ID verification failed. Ensure biometrics are enrolled in device settings.',
+                              ),
+                            ),
+                          );
+                          return;
+                        }
+                        await notifier.setBiometricEnabled(true);
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              backgroundColor: const Color(0xFF16A34A),
+                              content: Text(
+                                isAr
+                                    ? '✅ تم تفعيل الدخول بالبصمة / Face ID بنجاح'
+                                    : '✅ Fingerprint / Face ID unlock enabled',
+                              ),
+                            ),
+                          );
+                        }
+                      } catch (_) {
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              backgroundColor: AppColors.statusError,
+                              content: Text(
+                                isAr
+                                    ? 'البصمة / Face ID غير مدعومة أو غير مفعّلة على هذا الجهاز.'
+                                    : 'Fingerprint / Face ID is unavailable on this device.',
+                              ),
+                            ),
+                          );
+                        }
+                      }
+                      return;
+                    }
                     final pinCtrl = TextEditingController();
                     String? errMsg;
                     final savedPin = await showDialog<String>(

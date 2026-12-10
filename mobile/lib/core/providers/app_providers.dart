@@ -594,6 +594,23 @@ class AppController extends StateNotifier<AppState> {
     await refreshAllData();
   }
 
+  Future<bool> verifyBiometricsHardware({
+    required String localizedReason,
+  }) async {
+    if (kIsWeb) return true;
+    final auth = LocalAuthentication();
+    final canCheck =
+        await auth.canCheckBiometrics || await auth.isDeviceSupported();
+    if (!canCheck) return false;
+    return auth.authenticate(
+      localizedReason: localizedReason,
+      options: const AuthenticationOptions(
+        biometricOnly: false,
+        stickyAuth: true,
+      ),
+    );
+  }
+
   Future<bool> loginWithBiometrics({
     required String localizedReason,
     String? fallbackUsername,
@@ -624,6 +641,9 @@ class AppController extends StateNotifier<AppState> {
       try {
         u = await _prefs.getSavedUsername();
         p = await _credSecureStorage.read(key: _kSavedPassKey);
+        if (p == null || p.isEmpty) {
+          p = await _credSecureStorage.read(key: 'autopark_saved_password');
+        }
       } catch (_) {}
     }
     if (u != null && u.isNotEmpty && p != null && p.isNotEmpty) {
