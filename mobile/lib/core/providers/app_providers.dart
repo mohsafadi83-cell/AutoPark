@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/foundation.dart';
@@ -423,13 +424,59 @@ class AppController extends StateNotifier<AppState> {
     );
   }
 
+  String? _sessionUsername;
+  String? _sessionPassword;
+
+  static String _sealWebVault(String username, String password, String pin) {
+    final payload = utf8.encode('APV1:${jsonEncode({'u': username, 'p': password})}');
+    final key = utf8.encode('AutoPark-PIN-Vault:$pin');
+    final out = List<int>.generate(
+      payload.length,
+      (i) => payload[i] ^ key[i % key.length],
+    );
+    return base64Encode(out);
+  }
+
+  static (String, String)? _openWebVault(String vault, String pin) {
+    try {
+      final raw = base64Decode(vault);
+      final key = utf8.encode('AutoPark-PIN-Vault:$pin');
+      final dec = List<int>.generate(
+        raw.length,
+        (i) => raw[i] ^ key[i % key.length],
+      );
+      final text = utf8.decode(dec);
+      if (!text.startsWith('APV1:')) return null;
+      final map = jsonDecode(text.substring(5)) as Map<String, dynamic>;
+      final u = (map['u'] as String? ?? '').trim();
+      final p = map['p'] as String? ?? '';
+      if (u.isEmpty || p.isEmpty) return null;
+      return (u, p);
+    } catch (_) {
+      return null;
+    }
+  }
+
   Future<void> setQuickPin(String pin) async {
-    await _prefs.setQuickPin(pin);
+    final cleanPin = pin.trim();
+    await _prefs.setQuickPin(cleanPin);
     await _prefs.setBiometricEnabled(true);
     // Ensure current session tokens are persisted so Quick Unlock works immediately on reload
     final currentTokens = await _tokenStorage.read();
     if (currentTokens != null) {
       await _tokenStorage.save(currentTokens, persist: true);
+    }
+    // Also seal current credentials with the user's PIN so Quick Unlock on Web
+    // continues working seamlessly even after Sign Out or 15-min inactivity timeout.
+    final uname = _sessionUsername ?? state.user?.username;
+    if (kIsWeb &&
+        uname != null &&
+        uname.isNotEmpty &&
+        _sessionPassword != null &&
+        _sessionPassword!.isNotEmpty) {
+      await _prefs.setQuickPinVault(
+        _sealWebVault(uname, _sessionPassword!, cleanPin),
+      );
     }
     state = state.copyWith(
       biometricEnabled: true,
@@ -438,9 +485,22 @@ class AppController extends StateNotifier<AppState> {
   }
 
   Future<bool> loginWithQuickPin(String pin) async {
+    final cleanPin = pin.trim();
     final saved = await _prefs.getQuickPin();
-    if (saved == null || saved != pin.trim()) return false;
-    return restoreSession(throwOnAuthError: true);
+    if (saved == null || saved != cleanPin) return false;
+    final restored = await restoreSession(throwOnAuthError: false);
+    if (restored) return true;
+    // Fallback: if the user signed out or the 15-min session expired, re-authenticate
+    // cleanly using the PIN-sealed vault credentials.
+    final vault = await _prefs.getQuickPinVault();
+    if (vault != null && vault.isNotEmpty) {
+      final creds = _openWebVault(vault, cleanPin);
+      if (creds != null) {
+        await login(username: creds.$1, password: creds.$2, rememberMe: true);
+        return true;
+      }
+    }
+    return false;
   }
 
   /// Smart Wi-Fi vs 4G/5G Auto-Connection:
@@ -577,11 +637,21 @@ class AppController extends StateNotifier<AppState> {
     }
     // Persist username & secure password BEFORE updating auth state so LoginScreen
     // unmounting can never interrupt credential persistence on Android, iOS, or Web.
+    _sessionUsername = username.trim();
+    _sessionPassword = password;
     await _saveLoginCredentials(
       username: username,
       password: password,
       rememberMe: rememberMe,
     );
+    if (kIsWeb && state.biometricEnabled) {
+      final existingPin = await _prefs.getQuickPin();
+      if (existingPin != null && existingPin.length >= 4) {
+        await _prefs.setQuickPinVault(
+          _sealWebVault(username.trim(), password, existingPin),
+        );
+      }
+    }
     await _prefs.cacheUser(user);
     final hasPersisted = await _tokenStorage.hasPersistedSession();
     state = state.copyWith(

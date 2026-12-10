@@ -131,13 +131,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     final l10n = AppLocalizations.of(context);
     final isAr = Localizations.localeOf(context).languageCode == 'ar';
     if (kIsWeb) {
-      if (!ref.read(appControllerProvider).hasPersistedSession) {
-        setState(() => _errorBanner = isAr
-            ? 'لقد سجّلت الخروج — يرجى تسجيل الدخول بكلمة المرور مرة واحدة لإعادة تفعيل الفتح السريع.'
-            : 'You signed out — please sign in once with your password to re-enable Quick Unlock.');
-        return;
-      }
-      // Web / iPhone Safari Quick PIN Unlock
+      // Web / iPhone Safari Quick PIN Unlock (works on reload, after Sign Out, and after 15m expiry)
       final pinCtrl = TextEditingController();
       final entered = await showDialog<String>(
         context: context,

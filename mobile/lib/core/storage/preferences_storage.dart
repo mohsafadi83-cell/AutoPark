@@ -118,8 +118,23 @@ class PreferencesStorage {
     final p = await _instance();
     if (pin == null || pin.isEmpty) {
       await p.remove('ap_quick_pin');
+      await p.remove('ap_quick_pin_vault_v1');
     } else {
       await p.setString('ap_quick_pin', pin);
+    }
+  }
+
+  Future<String?> getQuickPinVault() async {
+    final p = await _instance();
+    return p.getString('ap_quick_pin_vault_v1');
+  }
+
+  Future<void> setQuickPinVault(String? vault) async {
+    final p = await _instance();
+    if (vault == null || vault.isEmpty) {
+      await p.remove('ap_quick_pin_vault_v1');
+    } else {
+      await p.setString('ap_quick_pin_vault_v1', vault);
     }
   }
 
