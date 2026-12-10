@@ -571,6 +571,17 @@ namespace AutoPark
         public string UpdatedAt;
     }
 
+    public class BackendUserItem
+    {
+        public string Id = "";
+        public string FullName = "";
+        public string Username = "";
+        public string Email = "";
+        public string Phone = "";
+        public string Role = "EMPLOYEE";
+        public string Status = "ACTIVE";
+    }
+
     public class AuthorizedDeviceItem
     {
         public string Id;
@@ -631,6 +642,7 @@ namespace AutoPark
         public List<CommandRecord> Commands = new List<CommandRecord>();
         public List<AlarmItem> Alarms = new List<AlarmItem>();
         public List<AuthorizedDeviceItem> Devices = new List<AuthorizedDeviceItem>();
+        public List<BackendUserItem> BackendUsers = new List<BackendUserItem>();
         public bool EnforceDeviceWhitelist = true;
     }
 
@@ -728,6 +740,7 @@ namespace AutoPark
         public List<CommandRecord> Commands = new List<CommandRecord>();
         public List<AlarmItem> Alarms = new List<AlarmItem>();
         public List<AuthorizedDeviceItem> Devices = new List<AuthorizedDeviceItem>();
+        public List<BackendUserItem> BackendUsers = new List<BackendUserItem>();
         public bool EnforceDeviceWhitelist = true;
         public PlcSensorsSnapshot Sensors = new PlcSensorsSnapshot();
 
@@ -1276,6 +1289,41 @@ namespace AutoPark
             return resp;
         }
 
+        public bool PullUsersFromBackend()
+        {
+            if (string.IsNullOrEmpty(BackendToken)) return false;
+            try
+            {
+                string json = HttpSend("GET", ApiBaseUrl + "/users?limit=200", null);
+                if (string.IsNullOrEmpty(json)) return false;
+                var list = new List<BackendUserItem>();
+                var matches = Regex.Matches(json, "\\{[^{}]*\"username\"\\s*:\\s*\"([^\"]+)\"[^{}]*\\}");
+                foreach (Match m in matches)
+                {
+                    string c = m.Value;
+                    string uid = ParseJsonStr(c, "id");
+                    string uname = ParseJsonStr(c, "username");
+                    if (string.IsNullOrEmpty(uid) || string.IsNullOrEmpty(uname)) continue;
+                    list.Add(new BackendUserItem
+                    {
+                        Id = uid,
+                        FullName = ParseJsonStr(c, "fullName"),
+                        Username = uname,
+                        Email = ParseJsonStr(c, "email"),
+                        Phone = ParseJsonStr(c, "phone"),
+                        Role = ParseJsonStr(c, "role"),
+                        Status = ParseJsonStr(c, "status")
+                    });
+                }
+                BackendUsers = list;
+                return true;
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
         public string CreateUserOnBackend(string fullName, string username, string email, string password, string role)
         {
             if (string.IsNullOrEmpty(BackendToken)) return "NO_BACKEND_TOKEN";
@@ -1284,7 +1332,33 @@ namespace AutoPark
                 + "\",\"email\":\"" + EscapeJson(email)
                 + "\",\"password\":\"" + EscapeJson(password)
                 + "\",\"role\":\"" + EscapeJson(role) + "\"}";
-            return HttpSend("POST", ApiBaseUrl + "/users", body);
+            string resp = HttpSend("POST", ApiBaseUrl + "/users", body);
+            PullUsersFromBackend();
+            return resp;
+        }
+
+        public string UpdateUserOnBackend(string id, string fullName, string email, string phone, string role, string status, string newPassword)
+        {
+            if (string.IsNullOrEmpty(BackendToken)) return "NO_BACKEND_TOKEN";
+            string body = "{\"fullName\":\"" + EscapeJson(fullName)
+                + "\",\"email\":\"" + EscapeJson(email)
+                + "\",\"phone\":\"" + EscapeJson(phone ?? "")
+                + "\",\"role\":\"" + EscapeJson(role)
+                + "\",\"status\":\"" + EscapeJson(status) + "\"";
+            if (!string.IsNullOrEmpty(newPassword))
+                body += ",\"password\":\"" + EscapeJson(newPassword) + "\"";
+            body += "}";
+            string resp = HttpSend("PUT", ApiBaseUrl + "/users/" + id, body);
+            PullUsersFromBackend();
+            return resp;
+        }
+
+        public string DisableUserOnBackend(string id)
+        {
+            if (string.IsNullOrEmpty(BackendToken)) return "NO_BACKEND_TOKEN";
+            string resp = HttpSend("DELETE", ApiBaseUrl + "/users/" + id, null);
+            PullUsersFromBackend();
+            return resp;
         }
 
         public void SetDeviceWhitelistPolicyOnBackend(bool enforce)

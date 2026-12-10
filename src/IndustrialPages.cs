@@ -1975,7 +1975,9 @@ namespace AutoPark
         readonly ComboBox _cmbUser;
         readonly CheckBox _chkEnforce;
         readonly DataGridView _grid;
+        readonly DataGridView _usersGrid;
         readonly Label _lblInfo;
+        readonly Label _lblUsersInfo;
 
         public DevicesManagementPage(MainForm shell)
         {
@@ -2167,10 +2169,111 @@ namespace AutoPark
             };
 
             gridCard.Controls.Add(_grid);
-            Controls.Add(gridCard);
-            Controls.Add(topCard);
+
+            var tabs = new TabControl
+            {
+                Dock = DockStyle.Fill,
+                Font = Theme.Semi(10f)
+            };
+
+            var tabDevices = new TabPage(Loc.T("📱 MAC Devices (Authorized Phones)", "📱 أجهزة الموبايل (MAC Address)"))
+            {
+                BackColor = Theme.Back,
+                Padding = new Padding(6)
+            };
+            tabDevices.Controls.Add(gridCard);
+            tabDevices.Controls.Add(topCard);
+
+            // ─── Tab 2: System Users & Roles Management ───
+            var tabUsers = new TabPage(Loc.T("👥 System Users & Roles", "👥 المستخدمين والصلاحيات"))
+            {
+                BackColor = Theme.Back,
+                Padding = new Padding(6)
+            };
+
+            var usersTopCard = new Card { Dock = DockStyle.Top, Height = 68, Padding = new Padding(14, 12, 14, 12), Margin = new Padding(0, 0, 0, 10) };
+            var btnAddUserTab = new ModernButton
+            {
+                Text = Loc.T("👤 New User", "👤 إضافة مستخدم"),
+                IconGlyph = Icons.User,
+                BaseColor = Theme.Primary,
+                HoverColor = Theme.PrimaryHover
+            };
+            btnAddUserTab.SetBounds(14, 14, 165, 38);
+            btnAddUserTab.Click += delegate { ShowCreateUserFromMacDialog(); };
+
+            var btnRefreshUsers = new ModernButton
+            {
+                Text = Loc.T("Refresh Users", "تحديث المستخدمين"),
+                IconGlyph = Icons.Refresh,
+                BaseColor = Theme.Surface,
+                HoverColor = Theme.SurfaceHover,
+                BorderColor = Theme.Border,
+                ForeColor = Theme.Ink
+            };
+            btnRefreshUsers.SetBounds(189, 14, 165, 38);
+            btnRefreshUsers.Click += delegate { RefreshUsers(); };
+
+            _lblUsersInfo = Theme.Label(
+                Loc.T("View all users, rename employees, change roles/permissions, or disable accounts.",
+                      "عرض جميع المستخدمين، تغيير الأسماء، تعديل الصلاحيات/الأدوار، أو تعطيل/تفعيل الحسابات."),
+                Theme.F(9.2f), Theme.Muted);
+            _lblUsersInfo.SetBounds(368, 22, 680, 24);
+            usersTopCard.Controls.AddRange(new Control[] { btnAddUserTab, btnRefreshUsers, _lblUsersInfo });
+
+            var usersGridCard = new Card { Dock = DockStyle.Fill, Padding = new Padding(12) };
+            _usersGrid = VehiclesPage.CreateStyledGrid();
+            _usersGrid.Columns.Add("Id", "ID");
+            _usersGrid.Columns["Id"].Visible = false;
+            _usersGrid.Columns.Add("FullName", Loc.T("Full Name", "الاسم الكامل"));
+            _usersGrid.Columns.Add("Username", Loc.T("Username", "اسم المستخدم"));
+            _usersGrid.Columns.Add("Email", Loc.T("Email", "البريد الإلكتروني"));
+            _usersGrid.Columns.Add("Phone", Loc.T("Phone", "الهاتف"));
+            _usersGrid.Columns.Add("Role", Loc.T("Role / Permission", "الصلاحية (الدور)"));
+            _usersGrid.Columns.Add("Status", Loc.T("Status", "الحالة"));
+            _usersGrid.Columns.Add(new DataGridViewButtonColumn
+            {
+                Name = "EditUser",
+                HeaderText = Loc.T("Edit / Role", "تعديل / صلاحية"),
+                Text = Loc.T("✏️ Edit", "✏️ تعديل"),
+                UseColumnTextForButtonValue = true,
+                Width = 100,
+                AutoSizeMode = DataGridViewAutoSizeColumnMode.None
+            });
+            _usersGrid.Columns.Add(new DataGridViewButtonColumn
+            {
+                Name = "DisableUser",
+                HeaderText = Loc.T("Disable", "تعطيل"),
+                Text = Loc.T("🚫 Disable", "🚫 تعطيل"),
+                UseColumnTextForButtonValue = true,
+                Width = 95,
+                AutoSizeMode = DataGridViewAutoSizeColumnMode.None
+            });
+            foreach (DataGridViewColumn c in _usersGrid.Columns)
+            {
+                if (c.Name != "EditUser" && c.Name != "DisableUser") c.ReadOnly = true;
+            }
+            _usersGrid.CellClick += OnUsersGridCellClick;
+            _usersGrid.CellDoubleClick += delegate (object s, DataGridViewCellEventArgs ev)
+            {
+                if (ev.RowIndex >= 0)
+                {
+                    string uid = Convert.ToString(_usersGrid.Rows[ev.RowIndex].Cells["Id"].Value);
+                    var found = ParkState.Instance.BackendUsers.Find(x => x.Id == uid);
+                    if (found != null) ShowEditUserDialog(found);
+                }
+            };
+            usersGridCard.Controls.Add(_usersGrid);
+
+            tabUsers.Controls.Add(usersGridCard);
+            tabUsers.Controls.Add(usersTopCard);
+
+            tabs.TabPages.Add(tabDevices);
+            tabs.TabPages.Add(tabUsers);
+            Controls.Add(tabs);
 
             RefreshDevices();
+            RefreshUsers();
         }
 
         void ShowCreateUserFromMacDialog()
@@ -2242,6 +2345,7 @@ namespace AutoPark
                     _cmbUser.Text = uname;
                     _lblInfo.Text = Loc.T("✅ User '" + uname + "' (" + role + ") created! Now enter their phone MAC and click 'Authorize Device'.",
                         "✅ تم إنشاء المستخدم '" + uname + "' بصلاحية (" + role + ")! أدخل الآن عنوان MAC لهاتفه واضغط «تصريح الجهاز».");
+                    RefreshUsers();
                     dlg.Close();
                 }
                 catch (Exception ex)
@@ -2264,6 +2368,180 @@ namespace AutoPark
             btnCancel.Click += delegate { dlg.Close(); };
 
             dlg.Controls.AddRange(new Control[] { btnCreate, btnCancel });
+            dlg.ShowDialog(_shell);
+        }
+
+        void RefreshUsers()
+        {
+            if (_usersGrid == null) return;
+            ParkState.Instance.PullUsersFromBackend();
+            _usersGrid.Rows.Clear();
+            string prevUser = _cmbUser != null ? _cmbUser.Text : "";
+            if (_cmbUser != null)
+            {
+                _cmbUser.Items.Clear();
+                _cmbUser.Items.Add("");
+            }
+            foreach (var u in ParkState.Instance.BackendUsers)
+            {
+                int idx = _usersGrid.Rows.Add(u.Id, u.FullName, u.Username, u.Email, u.Phone, u.Role, u.Status);
+                if (string.Equals(u.Status, "DISABLED", StringComparison.OrdinalIgnoreCase))
+                    _usersGrid.Rows[idx].DefaultCellStyle.ForeColor = Theme.Err;
+                else if (string.Equals(u.Role, "SUPER_ADMIN", StringComparison.OrdinalIgnoreCase))
+                    _usersGrid.Rows[idx].DefaultCellStyle.ForeColor = Theme.Primary;
+                if (_cmbUser != null && !_cmbUser.Items.Contains(u.Username))
+                    _cmbUser.Items.Add(u.Username);
+            }
+            foreach (var lu in _shell.Settings.Users.Values)
+            {
+                if (_cmbUser != null && !_cmbUser.Items.Contains(lu.Username))
+                    _cmbUser.Items.Add(lu.Username);
+            }
+            if (_cmbUser != null && !string.IsNullOrEmpty(prevUser))
+                _cmbUser.Text = prevUser;
+            if (_lblUsersInfo != null)
+                _lblUsersInfo.Text = Loc.T(
+                    "Total Users: " + ParkState.Instance.BackendUsers.Count + " — Click 'Edit' on any user to rename or change their role/permissions.",
+                    "إجمالي المستخدمين: " + ParkState.Instance.BackendUsers.Count + " — اضغط «تعديل» على أي مستخدم لتغيير اسمه أو صلاحياته.");
+        }
+
+        void OnUsersGridCellClick(object sender, DataGridViewCellEventArgs e)
+        {
+            if (e.RowIndex < 0 || e.ColumnIndex < 0) return;
+            string col = _usersGrid.Columns[e.ColumnIndex].Name;
+            string uid = Convert.ToString(_usersGrid.Rows[e.RowIndex].Cells["Id"].Value);
+            var u = ParkState.Instance.BackendUsers.Find(x => x.Id == uid);
+            if (u == null) return;
+
+            if (col == "EditUser")
+            {
+                ShowEditUserDialog(u);
+            }
+            else if (col == "DisableUser")
+            {
+                if (string.Equals(u.Username, _shell.CurrentUser.Username, StringComparison.OrdinalIgnoreCase))
+                {
+                    Loc.ShowMsg("You cannot disable your own account.", "لا يمكنك تعطيل حسابك الحالي.", "Warning", "تنبيه", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    return;
+                }
+                var confirm = MessageBox.Show(
+                    Loc.T("Disable user '" + u.FullName + "' (" + u.Username + ") and revoke their sessions?",
+                          "هل تريد تعطيل حساب المستخدم '" + u.FullName + "' (" + u.Username + ") وإيقاف دخوله؟"),
+                    Loc.T("Confirm Disable User", "تأكيد تعطيل المستخدم"),
+                    MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
+                if (confirm != DialogResult.Yes) return;
+                try
+                {
+                    ParkState.Instance.DisableUserOnBackend(u.Id);
+                    RefreshUsers();
+                }
+                catch (Exception ex)
+                {
+                    Loc.ShowMsg("Failed to disable user: " + ex.Message, "تعذر تعطيل المستخدم: " + ex.Message, "Error", "خطأ", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                }
+            }
+        }
+
+        void ShowEditUserDialog(BackendUserItem u)
+        {
+            var dlg = new Form
+            {
+                Text = Loc.T("Edit User & Permissions — " + u.Username, "تعديل بيانات وصلاحيات المستخدم — " + u.Username),
+                Size = new Size(470, 480),
+                StartPosition = FormStartPosition.CenterParent,
+                FormBorderStyle = FormBorderStyle.FixedDialog,
+                MaximizeBox = false,
+                MinimizeBox = false,
+                BackColor = Theme.Surface,
+                RightToLeft = Loc.IsArabic ? RightToLeft.Yes : RightToLeft.No,
+                RightToLeftLayout = Loc.IsArabic
+            };
+
+            var tbFull = MakeField(dlg, Loc.T("Full Name:", "الاسم الكامل:"), 22, 34, 410);
+            tbFull.Text = u.FullName ?? "";
+
+            var tbEmail = MakeField(dlg, Loc.T("Email:", "البريد الإلكتروني:"), 22, 92, 410);
+            tbEmail.Text = u.Email ?? "";
+
+            var tbPhone = MakeField(dlg, Loc.T("Phone (optional):", "رقم الهاتف (اختياري):"), 22, 150, 410);
+            tbPhone.Text = u.Phone ?? "";
+
+            var capRole = Theme.Label(Loc.T("Role / Permission Level:", "الصلاحية (الدور):"), Theme.F(8.5f), Theme.Muted);
+            capRole.SetBounds(22, 190, 410, 16);
+            var cmbRole = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Font = Theme.F(9.8f) };
+            cmbRole.SetBounds(22, 208, 410, 32);
+            var roles = new object[] { "EMPLOYEE", "PARKING_ATTENDANT", "CUSTOMER", "OPERATOR", "MAINTENANCE_ENGINEER", "READ_ONLY", "SYSTEM_ADMIN", "SUPER_ADMIN" };
+            cmbRole.Items.AddRange(roles);
+            int roleIdx = Array.IndexOf(roles, u.Role);
+            cmbRole.SelectedIndex = roleIdx >= 0 ? roleIdx : 0;
+            dlg.Controls.Add(capRole);
+            dlg.Controls.Add(cmbRole);
+
+            var capStatus = Theme.Label(Loc.T("Account Status:", "حالة الحساب:"), Theme.F(8.5f), Theme.Muted);
+            capStatus.SetBounds(22, 250, 410, 16);
+            var cmbStatus = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Font = Theme.F(9.8f) };
+            cmbStatus.SetBounds(22, 268, 410, 32);
+            cmbStatus.Items.AddRange(new object[] { "ACTIVE", "DISABLED" });
+            cmbStatus.SelectedItem = string.Equals(u.Status, "DISABLED", StringComparison.OrdinalIgnoreCase) ? "DISABLED" : "ACTIVE";
+            dlg.Controls.Add(capStatus);
+            dlg.Controls.Add(cmbStatus);
+
+            var tbNewPass = MakeField(dlg, Loc.T("New Password (leave empty to keep current):", "كلمة مرور جديدة (اتركه فارغاً للإبقاء على الحالية):"), 22, 328, 410);
+            tbNewPass.UseSystemPasswordChar = true;
+
+            var btnSave = new ModernButton
+            {
+                Text = Loc.T("Save Changes", "حفظ التعديلات"),
+                IconGlyph = Icons.Check,
+                BaseColor = Theme.Primary,
+                HoverColor = Theme.PrimaryHover
+            };
+            btnSave.SetBounds(22, 382, 200, 38);
+            btnSave.Click += delegate
+            {
+                string full = tbFull.Text.Trim();
+                string email = tbEmail.Text.Trim();
+                string phone = tbPhone.Text.Trim();
+                string role = Convert.ToString(cmbRole.SelectedItem) ?? u.Role;
+                string status = Convert.ToString(cmbStatus.SelectedItem) ?? "ACTIVE";
+                string newPwd = tbNewPass.Text;
+                if (string.IsNullOrEmpty(full) || string.IsNullOrEmpty(email))
+                {
+                    Loc.ShowMsg("Full Name and Email are required.", "الاسم الكامل والبريد الإلكتروني مطلوبان.", "Warning", "تنبيه", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    return;
+                }
+                if (!string.IsNullOrEmpty(newPwd) && newPwd.Length < 8)
+                {
+                    Loc.ShowMsg("New password must be at least 8 characters.", "كلمة المرور الجديدة يجب أن لا تقل عن 8 أحرف.", "Warning", "تنبيه", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    return;
+                }
+                try
+                {
+                    ParkState.Instance.UpdateUserOnBackend(u.Id, full, email, phone, role, status, newPwd);
+                    _lblUsersInfo.ForeColor = Theme.Ok;
+                    _lblUsersInfo.Text = Loc.T("✅ Updated user '" + u.Username + "' (" + full + " — " + role + ").",
+                        "✅ تم تحديث بيانات وصلاحية المستخدم '" + u.Username + "' (" + full + " — " + role + ") بنجاح.");
+                    RefreshUsers();
+                    dlg.Close();
+                }
+                catch (Exception ex)
+                {
+                    Loc.ShowMsg("Failed to update user: " + ex.Message, "تعذر تحديث المستخدم: " + ex.Message, "Error", "خطأ", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                }
+            };
+
+            var btnCancel = new ModernButton
+            {
+                Text = Loc.T("Cancel", "إلغاء"),
+                BaseColor = Theme.Surface,
+                HoverColor = Theme.SurfaceHover,
+                BorderColor = Theme.Border,
+                ForeColor = Theme.Ink
+            };
+            btnCancel.SetBounds(232, 382, 200, 38);
+            btnCancel.Click += delegate { dlg.Close(); };
+
+            dlg.Controls.AddRange(new Control[] { btnSave, btnCancel });
             dlg.ShowDialog(_shell);
         }
 
