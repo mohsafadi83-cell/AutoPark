@@ -885,6 +885,12 @@ export class SiemensS7Adapter implements IndustrialController {
         await this.tryWriteLogicalTag('reset_m_tag', true, 450);
         await this.tryWriteLogicalTag('reset_command_tag', true, 450);
         await this.tryWriteLogicalTag('obstacle_reset_tag', true, 450);
+        // Clear software-latched Alarm Word (DB2,W8 = 0); if a physical E-Stop button
+        // is still pressed on the cabinet, the PLC scan re-latches it immediately.
+        await this.tryWriteLogicalTag('alarm_tag', 0);
+        this.lastValues.emergency_status_tag = false;
+        this.lastValues.emg_db_tag = false;
+        this.lastValues.alarm_tag = 0;
         this.decodePlcAlarms(this.lastValues);
         return { ok: true, action, message: 'تم إلغاء حالة إيقاف الطوارئ البرمجية وإرسال نبضة إعادة الضبط للـ PLC بنجاح.' };
       }
@@ -957,6 +963,7 @@ export class SiemensS7Adapter implements IndustrialController {
       }
 
       // SAFE_RESET: clear software EMG latch + pulse Reset merker %M0.5 + ParkDB.Reset (DB2,X10.0) + obstacle_reset (%M5.7)
+      // (Never force-zero DB2,W8 from SAFE_RESET; only SUPER_ADMIN ESTOP_OFF clears a software-latched E-Stop alarm word.)
       this.softEmergencyStop = false;
       this.softEmergencyDuringMove = false;
       await this.tryWriteLogicalTag('emergency_status_tag', false);
